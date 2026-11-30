@@ -4,7 +4,7 @@
 
 ## [v1.0.6] - 2026-11-30
 
-Третий патч официального релиза (fixes-by-feedback).
+Шестой патч официального релиза (fixes-by-feedback).
 
 ### ✨ Добавлено
 - **APP-PATH-RULES (фаза 1, P1 — восстановленная возможность ProxyBridge)**: per-app правила по **полному пути exe** — движок уже матчит полные пути (`match_process_pattern`: сепаратор в паттерне → матч по полному пути, иначе basename; wildcard; case-insensitive); GUI ImGui: кнопка «Обзор…» (IFileOpenDialog) в диалоге add/edit правила + hint синтаксиса («имя.exe — по всем; C:\путь\app.exe — только этот; * — wildcard») + отображение «имя (путь)» серым в списке; юнит-тесты match-логики.
