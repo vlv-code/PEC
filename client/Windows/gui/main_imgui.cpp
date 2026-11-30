@@ -29,6 +29,7 @@
 #include <dwmapi.h>
 #include <shellapi.h>
 #include <shlwapi.h>
+#include <shobjidl.h>   // APP-PATH-RULES-P1: IFileOpenDialog for the rule path picker
 #include <commctrl.h>
 #include <tlhelp32.h>
 
@@ -1433,6 +1434,59 @@ static void RenderHeader()
 static int  g_selectedRuleIdx = 0;
 static char g_ruleSearch[128] = "";
 
+// -----------------------------------------------------------------------------
+// Per-App Rule Path Picker (APP-PATH-RULES-P1)
+// -----------------------------------------------------------------------------
+// The engine (pb_rules.c match_process_pattern) treats a proc entry containing '\' or
+// '/' as a full-path pattern and a bare name as a basename pattern, so a picked file
+// path can ride the existing proc string verbatim. Fills out (UTF-8; wrapped in
+// quotes when the path contains spaces — match_process_list strips them per token)
+// and returns true when the user picked a file. COM is initialized just for the
+// modal call on the UI thread; the ImGui frame simply pauses for its duration.
+static bool BrowseForExeUtf8(HWND owner, char* out, size_t outCch)
+{
+    bool ok = false;
+    if (!out || outCch == 0) return false;
+    out[0] = 0;
+    HRESULT hrCom = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    IFileOpenDialog* dlg = nullptr;
+    if (SUCCEEDED(CoCreateInstance(__uuidof(FileOpenDialog), nullptr, CLSCTX_INPROC_SERVER,
+                                   __uuidof(IFileOpenDialog), (void**)&dlg)))
+    {
+        DWORD opts = 0;
+        if (SUCCEEDED(dlg->GetOptions(&opts)))
+            dlg->SetOptions(opts | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST | FOS_PATHMUSTEXIST);
+        static const COMDLG_FILTERSPEC filters[] = {
+            { L"Applications (*.exe)", L"*.exe" },
+            { L"All files (*.*)", L"*.*" },
+            { nullptr, nullptr },
+        };
+        dlg->SetFileTypes(2, filters);
+        if (SUCCEEDED(dlg->Show(owner)))
+        {
+            IShellItem* item = nullptr;
+            if (SUCCEEDED(dlg->GetResult(&item)))
+            {
+                PWSTR pathW = nullptr;
+                if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &pathW)) && pathW)
+                {
+                    char pathU8[1024] = { 0 };
+                    WideCharToMultiByte(CP_UTF8, 0, pathW, -1, pathU8, (int)sizeof(pathU8), NULL, NULL);
+                    if (pathU8[0])
+                        _snprintf_s(out, outCch, _TRUNCATE,
+                                    wcschr(pathW, L' ') ? "\"%s\"" : "%s", pathU8);
+                    ok = out[0] != 0;
+                    CoTaskMemFree(pathW);
+                }
+                item->Release();
+            }
+        }
+        dlg->Release();
+    }
+    if (hrCom == S_OK || hrCom == S_FALSE) CoUninitialize();   // balance only our own init
+    return ok;
+}
+
 static void RenderRulesTab()
 {
     ProfileLock lock;
@@ -1604,9 +1658,24 @@ static void RenderRulesTab()
             }
             ImGui::SameLine(0, 6.0f);
 
-            std::string displayRule = (!name.empty() && name != "PEC-App Rule" && name != "*")
-                                      ? name
-                                      : (!proc.empty() ? proc : hosts);
+            // APP-PATH-RULES-P1: a proc entry with separators is a full-path pattern —
+            // show its file name as the primary label and the full path in muted text
+            // underneath, so paths don't read as odd-looking rule names.
+            const bool procIsPath = (proc.find('\\') != std::string::npos ||
+                                     proc.find('/') != std::string::npos);
+            std::string displayRule;
+            if (!name.empty() && name != "PEC-App Rule" && name != "*") {
+                displayRule = name;
+            } else if (!proc.empty()) {
+                if (procIsPath) {
+                    size_t slash = proc.find_last_of("\\/");
+                    displayRule = (slash != std::string::npos) ? proc.substr(slash + 1) : proc;
+                } else {
+                    displayRule = proc;
+                }
+            } else {
+                displayRule = hosts;
+            }
             if (displayRule.empty()) displayRule = "*";
 
             char selId[256];
@@ -1617,6 +1686,9 @@ static void RenderRulesTab()
                 if (ImGui::IsMouseDoubleClicked(0)) {
                     OpenRuleModal(i);
                 }
+            }
+            if (procIsPath && !proc.empty()) {
+                ImGui::TextColored(PecTheme::TextMuted, "%s", proc.c_str());
             }
             if (ImGui::IsItemHovered()) {
                 std::string kind = r->isCorporate ? u8"Корпоративное правило (управляется сервером)" : u8"Пользовательское правило (локальное)";
@@ -1711,6 +1783,33 @@ static void RenderRulesTab()
 
         ImGui::Text("%s", T(S_COL_APPS));
         ImGui::InputText("##rmProc", g_rmProc, sizeof(g_rmProc));
+
+        // APP-PATH-RULES-P1: file picker inserts the full exe path; manual input stays
+        // equally valid (the engine routes by separator presence, no hard validation).
+        ImGui::SameLine(0, 8.0f);
+        char browseBtn[64];
+        snprintf(browseBtn, sizeof(browseBtn), "%s##browseproc", T(S_BTN_BROWSE));
+        if (ImGui::Button(browseBtn)) {
+            char picked[1050] = { 0 };
+            if (BrowseForExeUtf8(g_hWnd, picked, sizeof(picked)) && picked[0]) {
+                if (g_rmProc[0] == 0 || strcmp(g_rmProc, "*") == 0) {
+                    strncpy(g_rmProc, picked, sizeof(g_rmProc) - 1);
+                    g_rmProc[sizeof(g_rmProc) - 1] = 0;
+                } else if (strstr(g_rmProc, picked) == nullptr) {
+                    size_t pl = strlen(g_rmProc);
+                    if (pl > 0 && g_rmProc[pl - 1] != ';' && g_rmProc[pl - 1] != ',')
+                        strncat(g_rmProc, "; ", sizeof(g_rmProc) - pl - 1);
+                    strncat(g_rmProc, picked, sizeof(g_rmProc) - strlen(g_rmProc) - 1);
+                }
+            }
+        }
+        ImGui::TextColored(PecTheme::TextMuted, "%s", T(S_PROC_PATH_HINT));
+        // Soft note (no validation): a bare-name wildcard acts on the file name only
+        if (strchr(g_rmProc, '*') && !strchr(g_rmProc, '\\') && !strchr(g_rmProc, '/') &&
+            strcmp(g_rmProc, "*") != 0) {
+            ImGui::TextColored(PecTheme::TextMuted,
+                u8"* в одиночном имени применяется к имени файла в любом пути; для пути — C:\\путь\\*");
+        }
 
         // Preset process buttons
         ImGui::TextColored(PecTheme::TextMuted, "%s", T(S_PRESETS_HINT));
