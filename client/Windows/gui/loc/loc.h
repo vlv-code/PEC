@@ -64,6 +64,7 @@ enum {
     S_INFO_CORP_RULE, S_INFO_USER_RULE,
     S_BTN_SYNC_SERVER, S_DEFAULT_RULE_NAME, S_DEFAULT_PROXY_NAME,
     S_LOG_ENGINE_CONNECTED, S_LOG_CONFIG_UPDATED, S_LOG_PROXY_SWITCHED, S_LOG_PROXY_STATE,
+    S_PROC_PATH_HINT,
     S_COUNT
 };
 
@@ -324,6 +325,7 @@ static const wchar_t* const g_strings[S_COUNT][3] = {
     /* S_LOG_CONFIG_UPDATED    */ { L"Конфигурация обновлена с сервера.", L"Configuration updated from server.", L"配置已从服务器更新。" },
     /* S_LOG_PROXY_SWITCHED    */ { L"Основной прокси переключен на: %s", L"Primary proxy switched to: %s", L"主要代理已切换为: %s" },
     /* S_LOG_PROXY_STATE       */ { L"Статус прокси переключен: %s", L"Proxy state switched: %s", L"代理状态已切换: %s" },
+    /* S_PROC_PATH_HINT        */ { L"имя.exe — по всем путям | C:\\путь\\app.exe — только этот | C:\\путь\\* — вся папка | * — wildcard | список через , или ; (пути с пробелами — в кавычках)", L"name.exe — matches everywhere | C:\\path\\app.exe — this one only | C:\\path\\* — whole folder | * — wildcard | lists via , or ; (quote paths with spaces)", L"name.exe — 匹配所有路径 | C:\\path\\app.exe — 仅此程序 | C:\\path\\* — 整个文件夹 | * — 通配符 | 用 , 或 ; 分隔列表" },
 };
 
 #ifdef __cplusplus

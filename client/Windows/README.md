@@ -98,11 +98,26 @@ ProxyBridge supports multiple proxy server configurations simultaneously. Each p
 2. Click **Proxy Rules** from the menu
 3. Configure rule parameters:
 
-   **Applications:**
-   - Use `*` as wildcard for all processes
-   - Enter single process: `chrome.exe`
-   - Enter multiple processes (semicolon-separated): `firefox.exe; chrome.exe`
-   - Use **Browse** button to select a process executable
+   **Applications** (file name or full path — APP-PATH-RULES-P1):
+
+   | Pattern | Matches |
+   |---|---|
+   | `*` | every process |
+   | `chrome.exe` | the file name **in any install path** (basename mode, case-insensitive) |
+   | `C:\Program Files\...\chrome.exe` | **that executable only** — a pattern containing `\` or `/` is a full-path pattern |
+   | `C:\Program Files\MyApp\*` | everything inside the folder (path prefix + wildcard) |
+   | `*app.exe`, `app*.exe` | file-name wildcards (`*` = any sequence, also inside full-path patterns) |
+   | `chrome.exe; firefox.exe` (or commas) | list of entries; a path with spaces is wrapped in quotes: `"C:\My Tools\app.exe"` |
+
+   Use the **Browse…** button in the rule editor to insert the selected executable's full
+   path automatically; manual input stays equally valid. Path rules are matched against
+   the full image path reported by the OS (`QueryFullProcessImageName`), so backslashes
+   are the canonical separator character.
+
+   > Path rules require the engine DLL built from `src` (production pipeline: `compile.ps1`
+   > compiles `PECAppCore.dll` from these sources, so every new install supports them).
+   > An engine DLL shipped before full-path support matches file names only — update the
+   > client to enable path rules.
 
    **Target Hosts (Optional):**
    - Specific IP: `192.168.1.1`
