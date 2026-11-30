@@ -1181,12 +1181,48 @@ async function announceToLocalApp(instId, manifestVersion) {
 }
 
 // Synchronize with server (fetches creds & config) - serialized through mutex execution queue
+// SYNC-FREQ-P3: record every completed server sync so a service-worker
+// restart (tab-listener wake) can skip the redundant boot sync instead of
+// hammering /api/sync every 1-15s while tabs are active.
+function markLastSyncAt() {
+  try {
+    if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local && chrome.storage.local.set) {
+      chrome.storage.local.set({ pecLastSyncAt: Date.now() });
+    }
+  } catch (e) {}
+}
+
+const BOOT_SYNC_MIN_INTERVAL_MS = 5 * 60 * 1000;
+
+function runBootSyncIfDue() {
+  const fallback = () => syncWithServer(false, true).catch((e) => console.warn("[PEC] Initial boot sync warning:", e));
+  try {
+    if (typeof chrome === "undefined" || !chrome.storage || !chrome.storage.local || !chrome.storage.local.get) {
+      fallback();
+      return;
+    }
+    chrome.storage.local.get("pecLastSyncAt", (store) => {
+      try {
+        const last = store && store.pecLastSyncAt;
+        if (typeof last === "number" && Date.now() - last < BOOT_SYNC_MIN_INTERVAL_MS) {
+          console.log("[PEC] Boot sync skipped: last successful sync < 5 min ago");
+          return;
+        }
+      } catch (e) {}
+      fallback();
+    });
+  } catch (e) {
+    fallback();
+  }
+}
+
 function syncWithServer(forceRefresh = false, applyConfig = true, selectedProxyId = undefined) {
   return new Promise((resolve, reject) => {
     syncExecutionQueue = syncExecutionQueue
       .then(async () => {
         try {
           const res = await executeSync(forceRefresh, applyConfig, selectedProxyId);
+          markLastSyncAt();
           resolve(res);
         } catch (err) {
           reject(err);
@@ -1925,7 +1961,11 @@ async function initStartup() {
 
   // Initialize on service worker start
   applyWebRtcProtection();
-  syncWithServer(false, true).catch((e) => console.warn("[PEC] Initial boot sync warning:", e));
+  // SYNC-FREQ-P3: gated boot sync — MV3 tab listeners restart this worker on
+  // almost every navigation; without the gate each restart ran a full server
+  // sync (1-15s bursts after reinstall). The periodic alarm keeps its own
+  // schedule and is not affected by this gate.
+  runBootSyncIfDue();
   getInstanceId().then((id) => {
     const ver = (chrome.runtime && chrome.runtime.getManifest && chrome.runtime.getManifest().version) || "1.0.0";
     announceToLocalApp(id, ver).catch(() => {});
