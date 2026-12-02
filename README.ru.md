@@ -285,6 +285,9 @@ npm start
 
 ### Вариант 2: Запуск в Docker Compose (Рекомендуется для серверов)
 
+> ⚠️ **Новые переменные окружения добавляются в двух местах.** Docker Compose прокидывает в контейнер только те переменные, что объявлены в секции `environment:` сервиса `pec-server`. Добавив переменную только в `.env`, вы НЕ измените поведение контейнера: продублируйте её строкой вида `- VAR=${VAR:-default}` в `docker-compose.yml` (и `docker-compose.prod.yml`), затем `docker compose up -d`. Проверка проброса: `docker compose config | grep VAR` или `docker exec pec-proxy-server printenv VAR`.
+
+
 Порт контейнера динамически привязывается к интерфейсу согласно переменным `HOST` и `PORT` в `.env` (по умолчанию `0.0.0.0:3000`):
 
 ```bash
