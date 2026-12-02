@@ -2,6 +2,18 @@
 
 Все заметные изменения в проекте **PEC - Proxy Extension Corp** документируются в этом файле.
 
+## [v1.0.7] - 2026-11-26
+
+Шестой патч официального релиза (fixes-by-feedback).
+
+### ✨ Добавлено
+- **COMPOSE-ENV-WIRING**: документированные env-переменные теперь реально пробрасываются в контейнер — `ALLOW_INTERNAL_PANEL` + семьи `AD_*` ×11, `CODE_SIGN_*` ×8, misc (LOG_LEVEL/FORMAT, PROXY_HOST/PORT, PROXY_ECHO_URL, PROBE_INSECURE_TLS, PEC_METRICS_PUBLIC, PEC_SYNC_INTERVAL_MIN, PEC_PRIVATE_KEY_PATH/PEM, APP_BUILD_CONFIG/INFO, UPDATE_CHECK_REPO, ADMIN_USERNAME) прокинуты в `environment:` обоих шаблонов (`${VAR:-default}`); HTTP_PORT/HTTPS_PORT помечены host-run only (nginx ports). README: правило двух мест (`.env` + compose `environment:`) с командами проверки проброса. Живой кейс: `ALLOW_INTERNAL_PANEL=true` из `.env` не доходил до контейнера.
+- **GEOFILE-GC-DESIGN**: сборка мусора геофайлов — orphan cleanup с refcount-защитой (ссылочные слои защищены от удаления).
+
+### 🔧 Исправления
+- **INC-SOCKS5-CHECK**: socks5 probe зависал на keep-alive ответах — probe ждёт socket 'end', keep-alive никогда не закрывает сокет (данные отбрасывались по таймауту).
+- **3XUI-SSRF-HINT**: ошибка SSRF в панели теперь содержит remedy-подсказку `ALLOW_INTERNAL_PANEL=true` (для закрытых контуров).
+
 ## [v1.0.6] - 2026-11-30
 
 Шестой патч официального релиза (fixes-by-feedback).
