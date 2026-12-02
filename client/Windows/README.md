@@ -119,6 +119,21 @@ ProxyBridge supports multiple proxy server configurations simultaneously. Each p
    > An engine DLL shipped before full-path support matches file names only — update the
    > client to enable path rules.
 
+   **UDP and proxy type (INC-CHATGPT-DIRECT):**
+
+   | Proxy type | Carries |
+   |---|---|
+   | HTTP | TCP only — an HTTP CONNECT tunnel has no UDP channel |
+   | SOCKS5 | TCP + UDP (SOCKS5 UDP ASSOCIATE) |
+
+   - A rule with protocol **BOTH** or **UDP** pointing at an **HTTP** proxy sends its
+     UDP/QUIC traffic **DIRECT** (bypassing the tunnel) while its TCP keeps flowing
+     through the proxy. The GUI warns about this when saving such a rule.
+   - Recommendation: use a **SOCKS5** proxy whenever a rule covers UDP — typical case:
+     Electron/Chromium apps (ChatGPT, browsers) speaking QUIC on `:443`.
+   - The connections table tags each row with its transport (`TCP`/`UDP`) next to the
+     action pill, so mixed coverage becomes visible at a glance.
+
    **Target Hosts (Optional):**
    - Specific IP: `192.168.1.1`
    - Wildcard IP range: `192.168.*.*`
