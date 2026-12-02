@@ -1949,6 +1949,11 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
       </label>
 
       <div id="add3xuiError" style="display: none; color: var(--danger); font-size: 12px; margin-bottom: 12px;"></div>
+      <!-- 3XUI-SSRF-HINT: static remedy hint under the error zone (panel on LAN) -->
+      <p id="add3xuiSsrfHint" style="margin: 0 0 12px 0; font-size: 10.5px; color: var(--text-muted); line-height: 1.4;">
+        Панель в приватной сети (LAN)? Разрешите её на сервере: <code>ALLOW_INTERNAL_PANEL=true</code> в .env + перезапуск.
+        Panel on a private network (LAN)? Allow it on the server: <code>ALLOW_INTERNAL_PANEL=true</code> in .env + restart.
+      </p>
 
       <div style="display: flex; gap: 8px;">
         <button type="button" id="btnAdd3xuiSubmit" onclick="submitAdd3xuiProxy()" style="flex: 1;" data-i18n="btnAdd3xuiSubmit">Add 3x-ui Proxy</button>
