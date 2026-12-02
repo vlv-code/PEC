@@ -364,6 +364,7 @@ struct ConnEntry {
     char status[32];   // "Active", "Direct", "Blocked"
     bool isDirect;
     bool isBlock;
+    bool isUdp;        // INC-CHATGPT-DIRECT: engine tags UDP flows with "(UDP)" in proxy_info
 };
 
 static constexpr size_t MAX_CONN_ENTRIES = 2000;
@@ -515,6 +516,7 @@ static void PBConnCb(const char* proc, DWORD pid, const char* ip, unsigned short
     e.port = port;
     e.isDirect = isDirect;
     e.isBlock  = isBlock;
+    e.isUdp    = (info && strstr(info, "(UDP)") != nullptr);   // engine-side transport tag
 
     if (isDirect) {
         snprintf(e.action, sizeof(e.action), "DIRECT");
@@ -1487,6 +1489,62 @@ static bool BrowseForExeUtf8(HWND owner, char* out, size_t outCch)
     return ok;
 }
 
+// -----------------------------------------------------------------------------
+// UDP-over-HTTP Transparency (INC-CHATGPT-DIRECT)
+// -----------------------------------------------------------------------------
+// HTTP proxies carry TCP only (CONNECT); UDP ASSOCIATE exists for SOCKS5 only
+// (pb_relay.c). A PROXY rule with protocol UDP/BOTH pointing at an HTTP config
+// would silently let its UDP/QUIC traffic fall through DIRECT — surface that at
+// save time instead.
+// g_rmProto: 0 = TCP, 1 = UDP, 2 = BOTH (protoItems order in the rule modal).
+static bool RuleNeedsUdpHttpWarning(void)
+{
+    if (g_rmAction != 0) return false;                    // only PROXY routes via a proxy config
+    if (g_rmProto != 1 && g_rmProto != 2) return false;   // UDP or BOTH
+    int idx = g_rmProxyCfgIdx;
+    if (idx < 0 || idx >= g_profile.cfgCount) return false;
+    return _wcsicmp(g_profile.cfg[idx].type, L"HTTP") == 0;
+}
+
+// Applies the rule-modal fields to the target rule and pushes it to the engine.
+// Popup closing is the caller's job (plain save vs. confirm-dialog path differ).
+static void SaveRuleFromModal(void)
+{
+    PBRule* target = nullptr;
+    if (g_isEditRule && g_editRuleIdx >= 0 && g_editRuleIdx < g_profile.ruleCount) {
+        target = &g_profile.rule[g_editRuleIdx];
+    } else if (g_profile.ruleCount < PB_MAX_RULE) {
+        target = &g_profile.rule[g_profile.ruleCount++];
+        ZeroMemory(target, sizeof(*target));
+        target->isCorporate = 0;
+    }
+
+    if (target) {
+        CopyUtf8ToW(g_rmName, target->name, 128);
+        CopyUtf8ToW(g_rmProc, target->proc, PB_APPS_MAX);
+        CopyUtf8ToW(g_rmHosts, target->hosts, PB_HOSTS_MAX);
+        CopyUtf8ToW(g_rmPorts, target->ports, 128);
+        const wchar_t* pNames[] = { L"TCP", L"UDP", L"BOTH" };
+        const wchar_t* aNames[] = { L"PROXY", L"DIRECT", L"BLOCK" };
+        wcsncpy(target->proto, pNames[g_rmProto], 7);
+        wcsncpy(target->action, aNames[g_rmAction], 15);
+        target->enabled = g_rmEnabled ? 1 : 0;
+        target->localhost = g_rmLocalhost ? 1 : 0;
+        if (g_rmAction == 0 && g_rmProxyCfgIdx >= 0 && g_rmProxyCfgIdx < g_profile.cfgCount) {
+            target->cfgStoredId = g_profile.cfg[g_rmProxyCfgIdx].storedId;
+        } else {
+            target->cfgStoredId = 0;
+        }
+
+        if (g_isEditRule) {
+            EngineEditRule(target);
+        } else {
+            EngineAddRule(target);
+        }
+        SaveProfile();
+    }
+}
+
 static void RenderRulesTab()
 {
     ProfileLock lock;
@@ -1874,45 +1932,38 @@ static void RenderRulesTab()
             ImGui::CloseCurrentPopup();
         }
         if (ImGui::Button(saveRuleBtn, ImVec2(120, 0)) || ImGui::IsKeyPressed(ImGuiKey_Enter)) {
-            PBRule* target = nullptr;
-            if (g_isEditRule && g_editRuleIdx >= 0 && g_editRuleIdx < g_profile.ruleCount) {
-                target = &g_profile.rule[g_editRuleIdx];
-            } else if (g_profile.ruleCount < PB_MAX_RULE) {
-                target = &g_profile.rule[g_profile.ruleCount++];
-                ZeroMemory(target, sizeof(*target));
-                target->isCorporate = 0;
+            if (RuleNeedsUdpHttpWarning()) {
+                ImGui::OpenPopup("UdpHttpConfirm");   // INC-CHATGPT-DIRECT: warn, save only on confirm
+            } else {
+                SaveRuleFromModal();
+                ImGui::CloseCurrentPopup();
             }
-
-            if (target) {
-                CopyUtf8ToW(g_rmName, target->name, 128);
-                CopyUtf8ToW(g_rmProc, target->proc, PB_APPS_MAX);
-                CopyUtf8ToW(g_rmHosts, target->hosts, PB_HOSTS_MAX);
-                CopyUtf8ToW(g_rmPorts, target->ports, 128);
-                const wchar_t* pNames[] = { L"TCP", L"UDP", L"BOTH" };
-                const wchar_t* aNames[] = { L"PROXY", L"DIRECT", L"BLOCK" };
-                wcsncpy(target->proto, pNames[g_rmProto], 7);
-                wcsncpy(target->action, aNames[g_rmAction], 15);
-                target->enabled = g_rmEnabled ? 1 : 0;
-                target->localhost = g_rmLocalhost ? 1 : 0;
-                if (g_rmAction == 0 && g_rmProxyCfgIdx >= 0 && g_rmProxyCfgIdx < g_profile.cfgCount) {
-                    target->cfgStoredId = g_profile.cfg[g_rmProxyCfgIdx].storedId;
-                } else {
-                    target->cfgStoredId = 0;
-                }
-
-                if (g_isEditRule) {
-                    EngineEditRule(target);
-                } else {
-                    EngineAddRule(target);
-                }
-                SaveProfile();
-            }
-            ImGui::CloseCurrentPopup();
         }
 
         ImGui::SameLine();
         if (ImGui::Button(cancelRuleBtn, ImVec2(120, 0))) {
             ImGui::CloseCurrentPopup();
+        }
+
+        // INC-CHATGPT-DIRECT (a): UDP-over-HTTP transparency confirm
+        if (ImGui::BeginPopupModal("UdpHttpConfirm", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::Text("%s", T(S_UDP_HTTP_WARN));
+            ImGui::Spacing();
+            ImGui::Separator();
+            ImGui::Spacing();
+            char warnSaveBtn[64], warnCancelBtn[64];
+            snprintf(warnSaveBtn, sizeof(warnSaveBtn), "%s##udpwarnsave", T(S_BTN_SAVE));
+            snprintf(warnCancelBtn, sizeof(warnCancelBtn), "%s##udpwarcancel", T(S_BTN_CANCEL));
+            if (ImGui::Button(warnSaveBtn, ImVec2(120, 0))) {
+                SaveRuleFromModal();
+                ImGui::CloseCurrentPopup();   // confirm popup
+                ImGui::CloseCurrentPopup();   // rule modal
+            }
+            ImGui::SameLine();
+            if (ImGui::Button(warnCancelBtn, ImVec2(120, 0))) {
+                ImGui::CloseCurrentPopup();   // back to the rule modal for edits
+            }
+            ImGui::EndPopup();
         }
         ImGui::EndPopup();
     }
@@ -2023,7 +2074,7 @@ static void RenderConnectionsTab()
                 ImGui::TableSetColumnIndex(2);
                 ImGui::TextUnformatted(e.hostIp);
 
-                // Action Pill
+                // Action Pill + transport badge (INC-CHATGPT-DIRECT (b))
                 ImGui::TableSetColumnIndex(3);
                 if (e.isDirect) {
                     RenderPill("DIRECT", PecTheme::SuccessDirect);
@@ -2032,6 +2083,9 @@ static void RenderConnectionsTab()
                 } else {
                     RenderPill("PROXY", PecTheme::PrimaryAccent);
                 }
+                ImGui::SameLine(0, 6.0f);
+                ImGui::TextColored(e.isUdp ? PecTheme::HoverAccent : PecTheme::TextMuted,
+                                   "%s", e.isUdp ? "UDP" : "TCP");
 
                 // Proxy
                 ImGui::TableSetColumnIndex(4);

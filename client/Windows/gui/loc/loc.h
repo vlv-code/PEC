@@ -65,6 +65,7 @@ enum {
     S_BTN_SYNC_SERVER, S_DEFAULT_RULE_NAME, S_DEFAULT_PROXY_NAME,
     S_LOG_ENGINE_CONNECTED, S_LOG_CONFIG_UPDATED, S_LOG_PROXY_SWITCHED, S_LOG_PROXY_STATE,
     S_PROC_PATH_HINT,
+    S_UDP_HTTP_WARN_TITLE, S_UDP_HTTP_WARN,
     S_COUNT
 };
 
@@ -326,6 +327,8 @@ static const wchar_t* const g_strings[S_COUNT][3] = {
     /* S_LOG_PROXY_SWITCHED    */ { L"Основной прокси переключен на: %s", L"Primary proxy switched to: %s", L"主要代理已切换为: %s" },
     /* S_LOG_PROXY_STATE       */ { L"Статус прокси переключен: %s", L"Proxy state switched: %s", L"代理状态已切换: %s" },
     /* S_PROC_PATH_HINT        */ { L"имя.exe — по всем путям | C:\\путь\\app.exe — только этот | C:\\путь\\* — вся папка | * — wildcard | список через , или ; (пути с пробелами — в кавычках)", L"name.exe — matches everywhere | C:\\path\\app.exe — this one only | C:\\path\\* — whole folder | * — wildcard | lists via , or ; (quote paths with spaces)", L"name.exe — 匹配所有路径 | C:\\path\\app.exe — 仅此程序 | C:\\path\\* — 整个文件夹 | * — 通配符 | 用 , 或 ; 分隔列表" },
+    /* S_UDP_HTTP_WARN_TITLE   */ { L"UDP и HTTP-прокси", L"UDP and HTTP proxy", L"UDP 与 HTTP 代理" },
+    /* S_UDP_HTTP_WARN         */ { L"HTTP-прокси не переносит UDP/QUIC — такой трафик этого правила пойдёт напрямую (DIRECT), минуя туннель.\n\nРекомендация: SOCKS5-прокси (UDP ASSOCIATE) для полного покрытия.\n\nСохранить правило?", L"An HTTP proxy cannot carry UDP/QUIC — this rule's UDP traffic will go DIRECT, bypassing the tunnel.\n\nRecommendation: use a SOCKS5 proxy (UDP ASSOCIATE) for full coverage.\n\nSave the rule anyway?", L"HTTP 代理无法承载 UDP/QUIC — 此规则的 UDP 流量将 DIRECT 直连，绕过隧道。\n\n建议使用 SOCKS5 代理 (UDP ASSOCIATE) 以获得完整覆盖。\n\n仍要保存规则？" },
 };
 
 #ifdef __cplusplus
