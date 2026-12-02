@@ -1,4 +1,6 @@
 import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
 import { Router, Request, Response } from "express";
 import { GEO_PRESETS, getAllProfiles, saveProfile, deleteProfile } from "../routing.js";
 import {
@@ -14,6 +16,9 @@ import {
   saveGeofile,
   readGeofile,
   getGeofileName,
+  getGeofilesDir,
+  collectReferencedGeofileIds,
+  GEOFILE_ID_PATTERN,
 } from "../storage.js";
 import { PresetSource, RoutingPresetItem } from "../types.js";
 import {
@@ -287,6 +292,65 @@ function slugifyPresetId(name: string): string {
 
 
 
+// ============================================================================
+// GEOFILE-GC-DESIGN: orphan geofile cleanup. References live only in
+// routing_presets.json (sources[].fileId, see collectReferencedGeofileIds).
+// Safety rules: never touch files younger than 24h (import -> preset-write
+// race and repeat imports), only exact content-addressed names, every
+// removal is audited with the file name and size.
+// ============================================================================
+
+const GEOFILE_NAME_RE = /^[a-f0-9]{64}\.(dat|txt)$/;
+const GEOFILE_GC_MIN_AGE_MS = 24 * 60 * 60 * 1000;
+
+function geofileIdsOfPreset(preset: RoutingPresetItem | undefined): string[] {
+  const ids: string[] = [];
+  for (const source of preset?.sources || []) {
+    const fileId = (source as any)?.fileId;
+    if (typeof fileId === "string" && fileId) ids.push(fileId);
+  }
+  return ids;
+}
+
+/**
+ * Removes candidate geofiles that are no longer referenced by any preset and
+ * are older than the 24h safety threshold. Returns what was removed.
+ */
+function sweepOrphanGeofiles(candidateFileIds: string[]): Array<{ fileId: string; fileName: string; sizeBytes: number }> {
+  const referenced = collectReferencedGeofileIds();
+  const removed: Array<{ fileId: string; fileName: string; sizeBytes: number }> = [];
+  const seen = new Set<string>();
+  for (const fileId of candidateFileIds) {
+    if (!fileId || seen.has(fileId)) continue;
+    seen.add(fileId);
+    if (referenced.has(fileId)) continue;
+    // fileId is the bare sha256 (no extension); only content-addressed ids pass
+    if (!GEOFILE_ID_PATTERN.test(fileId)) continue;
+    const fileName = getGeofileName(fileId);
+    if (!fileName) continue;
+    const filePath = path.join(getGeofilesDir(), fileName);
+    let sizeBytes = 0;
+    try {
+      const st = fs.statSync(filePath);
+      if (Date.now() - st.mtimeMs < GEOFILE_GC_MIN_AGE_MS) continue; // freshness guard
+      sizeBytes = st.size;
+      fs.unlinkSync(filePath);
+    } catch (err) {
+      console.error("[routing] Geofile GC failed for", fileName, err);
+      continue;
+    }
+    removed.push({ fileId, fileName, sizeBytes });
+    recordAudit({
+      ip: "internal",
+      endpoint: "/api/routing/geofiles/gc",
+      status: 200,
+      result: "CONFIG_UPDATED",
+      details: `Geofile GC removed orphan: ${fileName} (${sizeBytes} bytes)`,
+    });
+  }
+  return removed;
+}
+
 export function createRoutingRouter(): Router {
   const router = Router();
 
@@ -334,6 +398,9 @@ export function createRoutingRouter(): Router {
 
       // Type is immutable on update (GEO-PRESET-UX-2): an existing preset keeps its type.
       const existing = existingIdx >= 0 ? presets[existingIdx] : undefined;
+      // GEOFILE-GC-DESIGN: remember the layer fileIds before the upsert so
+      // removed layers' geofiles can be swept after the save
+      const previousFileIds = geofileIdsOfPreset(existing);
       const presetType: "domain" | "cidr" = existing
         ? existing.type === "cidr"
           ? "cidr"
@@ -423,6 +490,9 @@ export function createRoutingRouter(): Router {
       }
       saveRoutingPresets(presets);
 
+      // GEOFILE-GC-DESIGN: sweep geofiles orphaned by removed layers
+      const geofilesRemoved = sweepOrphanGeofiles(previousFileIds);
+
       recordAudit({
         ip: getClientIp(req),
         endpoint: "/api/routing/presets",
@@ -431,7 +501,7 @@ export function createRoutingRouter(): Router {
         details: `Preset: ${presetItem.name} (${presetItem.id}, ${cleanEntries.length} entries, ${cleanSources.length} layers)`,
       });
 
-      res.json({ ok: true, preset: serializePresetForApi(presetItem) });
+      res.json({ ok: true, preset: serializePresetForApi(presetItem), geofilesRemoved });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       res.status(400).json({ error: msg });
@@ -450,8 +520,12 @@ export function createRoutingRouter(): Router {
       if (target.source === "builtin" || GEO_PRESETS.some((gp) => gp.id === id)) {
         return res.status(400).json({ error: "Cannot delete builtin preset" });
       }
+      const presetFileIds = geofileIdsOfPreset(target);
       presets.splice(idx, 1);
       saveRoutingPresets(presets);
+
+      // GEOFILE-GC-DESIGN: point cleanup of geofiles orphaned by this delete
+      const geofilesRemoved = sweepOrphanGeofiles(presetFileIds);
 
       recordAudit({
         ip: getClientIp(req),
@@ -461,7 +535,7 @@ export function createRoutingRouter(): Router {
         details: `Deleted preset: ${target.name} (${target.id})`,
       });
 
-      res.json({ ok: true });
+      res.json({ ok: true, geofilesRemoved });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       res.status(400).json({ error: msg });
@@ -789,6 +863,75 @@ export function createRoutingRouter(): Router {
       const msg = err instanceof Error ? err.message : String(err);
       res.status(400).json({ error: msg });
     }
+  });
+
+  // GEOFILE-GC-DESIGN: geofile catalog with reference info (future UI card).
+  router.get("/api/routing/geofiles", (_req: Request, res: Response) => {
+    const dir = getGeofilesDir();
+    let names: string[] = [];
+    try {
+      names = fs.readdirSync(dir).filter((n) => GEOFILE_NAME_RE.test(n));
+    } catch {
+      names = [];
+    }
+    const referencedBy = new Map<string, string[]>();
+    for (const preset of getRoutingPresets()) {
+      for (const source of preset.sources || []) {
+        const fileId = (source as any)?.fileId;
+        if (typeof fileId === "string" && fileId) {
+          const owners = referencedBy.get(fileId);
+          if (owners) {
+            if (!owners.includes(preset.id)) owners.push(preset.id);
+          } else {
+            referencedBy.set(fileId, [preset.id]);
+          }
+        }
+      }
+    }
+    const files = names.map((fileName) => {
+      let sizeBytes = 0;
+      let lastModified = "";
+      try {
+        const st = fs.statSync(path.join(dir, fileName));
+        sizeBytes = st.size;
+        lastModified = st.mtime.toISOString();
+      } catch {
+        /* unreadable entry: report zeros */
+      }
+      const fileId = fileName.replace(/\.(dat|txt)$/, "");
+      return {
+        fileId,
+        fileName,
+        sizeBytes,
+        lastModified,
+        refCount: (referencedBy.get(fileId) || []).length,
+        referencedBy: referencedBy.get(fileId) || [],
+      };
+    });
+    res.json({ files, totalSizeBytes: files.reduce((sum, f) => sum + f.sizeBytes, 0) });
+  });
+
+  // GEOFILE-GC-DESIGN: mass cleanup of orphaned geofiles (idempotent). The
+  // same safety rules as the point sweep apply: reference check + 24h
+  // freshness + exact content-addressed names only.
+  router.post("/api/routing/geofiles/gc", (req: Request, res: Response) => {
+    const dir = getGeofilesDir();
+    let names: string[] = [];
+    try {
+      names = fs.readdirSync(dir);
+    } catch {
+      names = [];
+    }
+    const candidates = names
+      .filter((n) => GEOFILE_NAME_RE.test(n))
+      .map((n) => n.replace(/\.(dat|txt)$/, ""));
+    const removed = sweepOrphanGeofiles(candidates);
+    res.json({
+      ok: true,
+      scanned: candidates.length,
+      removed,
+      kept: candidates.length - removed.length,
+    });
   });
 
   // GEO-BUILDER-UX-3: available tags of a stored geofile (tag-editor checklist
