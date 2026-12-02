@@ -267,6 +267,8 @@ export interface ProxyCheckResult {
   geoCountry?: string;
   checkedAt: string;
   error?: string;
+  /** INC-SOCKS5-CHECK: non-fatal probe caveat (e.g. keep-alive partial read). */
+  warning?: string;
 }
 
 export interface ProxyNode {

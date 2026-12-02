@@ -338,7 +338,7 @@ function probeHttpProxy(
   node: ProxyNode,
   targetUrl: string,
   timeoutMs: number
-): Promise<{ latencyMs: number; egressIp?: string; geoCountry?: string }> {
+): Promise<{ latencyMs: number; egressIp?: string; geoCountry?: string; warning?: string }> {
   return new Promise((resolve, reject) => {
     const start = Date.now();
     let parsedUrl: URL;
@@ -439,7 +439,7 @@ function probeSocks5Proxy(
   node: ProxyNode,
   targetUrl: string,
   timeoutMs: number
-): Promise<{ latencyMs: number; egressIp?: string; geoCountry?: string }> {
+): Promise<{ latencyMs: number; egressIp?: string; geoCountry?: string; warning?: string }> {
   return new Promise((resolve, reject) => {
     const start = Date.now();
     let parsedUrl: URL;
@@ -455,7 +455,7 @@ function probeSocks5Proxy(
     const socket = new net.Socket();
     let settled = false;
 
-    const cleanup = (err?: Error, result?: { latencyMs: number; egressIp?: string; geoCountry?: string }) => {
+    const cleanup = (err?: Error, result?: { latencyMs: number; egressIp?: string; geoCountry?: string; warning?: string }) => {
       if (settled) return;
       settled = true;
       socket.destroy();
@@ -463,8 +463,25 @@ function probeSocks5Proxy(
       else resolve(result || { latencyMs: Math.max(1, Date.now() - start) });
     };
 
+    // INC-SOCKS5-CHECK: keep-alive upstreams never send FIN, so the socket
+    // timeout becomes the last resort — if a response was already parsed from
+    // accumulated data, return it as a partial success instead of an error.
+    let latestExtracted: { egressIp?: string; geoCountry?: string } | null = null;
+
     socket.setTimeout(timeoutMs);
-    socket.once("timeout", () => cleanup(new Error("SOCKS5 probe timed out")));
+    socket.once("timeout", () => {
+      if (settled) return;
+      if (latestExtracted && (latestExtracted.egressIp || latestExtracted.geoCountry)) {
+        cleanup(undefined, {
+          latencyMs: Math.max(1, Date.now() - start),
+          ...latestExtracted,
+          warning:
+            "SOCKS5 probe timed out waiting for the connection to close; result parsed from the received response (keep-alive upstream)",
+        });
+        return;
+      }
+      cleanup(new Error("SOCKS5 probe timed out"));
+    });
     socket.once("error", (err) => cleanup(err));
 
     socket.connect(node.port, node.host, () => {
@@ -507,6 +524,48 @@ function probeSocks5Proxy(
             const latencyMs = Math.max(1, Date.now() - start);
             const isTargetHttps = parsedUrl.protocol === "https:";
 
+            // INC-SOCKS5-CHECK: shared response parser — used both for the
+            // normal completion and for the timeout partial-success path.
+            const extractProbeResult = (text: string): { egressIp?: string; geoCountry?: string } => {
+              let egressIp: string | undefined;
+              let geoCountry: string | undefined;
+
+              let body = text;
+              const doubleCrlf = text.indexOf("\r\n\r\n");
+              if (doubleCrlf !== -1) {
+                body = text.slice(doubleCrlf + 4);
+              } else {
+                const doubleLf = text.indexOf("\n\n");
+                if (doubleLf !== -1) {
+                  body = text.slice(doubleLf + 2);
+                }
+              }
+
+              try {
+                const parsed = JSON.parse(body);
+                egressIp = parsed.ip || parsed.clientIp || parsed.query || parsed.origin;
+                geoCountry = parsed.country || parsed.countryCode || parsed.country_code || parsed.geoCountry;
+                } catch {
+                  const ipMatch = body.match(/"(?:ip|clientIp|query|origin)"\s*:\s*"([^"]+)"/);
+                  if (ipMatch) egressIp = ipMatch[1];
+                  const countryMatch = body.match(/"(?:country|countryCode|country_code|geoCountry)"\s*:\s*"([^"]+)"/);
+                  if (countryMatch) geoCountry = countryMatch[1];
+                  if (!egressIp) {
+                    // INC-SOCKS5-CHECK: lenient match for TRUNCATED bodies (no
+                    // closing quote) — an IP literal is unambiguous even mid-JSON.
+                    const lenientIp = body.match(/"(?:ip|clientIp|query|origin)"\s*:\s*"?(\d{1,3}(?:\.\d{1,3}){3})/);
+                    if (lenientIp) egressIp = lenientIp[1];
+                  }
+                  if (!egressIp) {
+                    const trimmed = body.trim();
+                    if (/^(\d{1,3}\.){3}\d{1,3}$/.test(trimmed)) {
+                      egressIp = trimmed;
+                    }
+                  }
+                }
+              return { egressIp, geoCountry };
+            };
+
             const sendHttpOverStream = (stream: net.Socket | tls.TLSSocket) => {
               stream.setEncoding("utf8");
               const httpReq = `GET ${parsedUrl.pathname || "/"}${parsedUrl.search || ""} HTTP/1.1\r\nHost: ${parsedUrl.host}\r\nUser-Agent: PEC-Proxy-Probe/1.0\r\nConnection: close\r\n\r\n`;
@@ -515,55 +574,74 @@ function probeSocks5Proxy(
               let httpResData = "";
               const MAX_RES_BYTES = 64 * 1024;
               let ended = false;
+              // INC-SOCKS5-CHECK: keep-alive upstreams never send FIN — the
+              // measurement ends when Content-Length is satisfied, or after a
+              // short idle window following the last received chunk.
+              let contentLengthEnd: number | null = null;
+              let idleTimer: NodeJS.Timeout | null = null;
+
+              const finishIdle = () => {
+                if (idleTimer) {
+                  clearTimeout(idleTimer);
+                  idleTimer = null;
+                }
+              };
 
               const onEnd = () => {
                 if (ended) return;
                 ended = true;
-
-                let egressIp: string | undefined;
-                let geoCountry: string | undefined;
-
-                let body = httpResData;
-                const doubleCrlf = httpResData.indexOf("\r\n\r\n");
-                if (doubleCrlf !== -1) {
-                  body = httpResData.slice(doubleCrlf + 4);
-                } else {
-                  const doubleLf = httpResData.indexOf("\n\n");
-                  if (doubleLf !== -1) {
-                    body = httpResData.slice(doubleLf + 2);
-                  }
-                }
-
-                try {
-                  const parsed = JSON.parse(body);
-                  egressIp = parsed.ip || parsed.clientIp || parsed.query || parsed.origin;
-                  geoCountry = parsed.country || parsed.countryCode || parsed.country_code || parsed.geoCountry;
-                } catch {
-                  const ipMatch = body.match(/"(?:ip|clientIp|query|origin)"\s*:\s*"([^"]+)"/);
-                  if (ipMatch) egressIp = ipMatch[1];
-                  const countryMatch = body.match(/"(?:country|countryCode|country_code|geoCountry)"\s*:\s*"([^"]+)"/);
-                  if (countryMatch) geoCountry = countryMatch[1];
-                  if (!egressIp) {
-                    const trimmed = body.trim();
-                    if (/^(\d{1,3}\.){3}\d{1,3}$/.test(trimmed)) {
-                      egressIp = trimmed;
-                    }
-                  }
-                }
-                cleanup(undefined, { latencyMs, egressIp, geoCountry });
+                finishIdle();
+                cleanup(undefined, { latencyMs, ...extractProbeResult(httpResData) });
               };
 
               stream.on("data", (chunk) => {
+                if (ended) return;
                 const text = typeof chunk === "string" ? chunk : chunk.toString("utf8");
                 if (httpResData.length < MAX_RES_BYTES) {
                   const remaining = MAX_RES_BYTES - httpResData.length;
                   httpResData += text.slice(0, remaining);
                 }
-                if (httpResData.length >= MAX_RES_BYTES) {
-                  stream.removeAllListeners("data");
-                  stream.destroy();
-                  onEnd();
+
+                // Parse Content-Length once headers are complete: the probe
+                // finishes as soon as headers + that many body bytes arrive
+                // (keep-alive upstreams never send FIN).
+                if (contentLengthEnd === null) {
+                  const headerEnd = httpResData.indexOf("\r\n\r\n");
+                  if (headerEnd !== -1) {
+                    const lenMatch = httpResData.slice(0, headerEnd).match(/content-length:\s*(\d+)/i);
+                    if (lenMatch) {
+                      contentLengthEnd = headerEnd + 4 + parseInt(lenMatch[1], 10);
+                    }
+                  }
                 }
+
+                // Keep the timeout partial-success path informed even if the
+                // measurement never completes normally.
+                const extracted = extractProbeResult(httpResData);
+                if (extracted.egressIp || extracted.geoCountry) {
+                  latestExtracted = extracted;
+                }
+
+                if (contentLengthEnd !== null && httpResData.length >= contentLengthEnd) {
+                  finishIdle();
+                  stream.removeAllListeners("data");
+                  onEnd();
+                  return;
+                }
+
+                // Hard stop at the accumulation cap: the response is already
+                // complete enough to parse (the cap exceeds any echo body).
+                if (httpResData.length >= MAX_RES_BYTES) {
+                  finishIdle();
+                  stream.removeAllListeners("data");
+                  onEnd();
+                  return;
+                }
+
+                // Fallback: ~500ms idle after the last chunk — the upstream
+                // keeps the tunnel open but has finished talking.
+                finishIdle();
+                idleTimer = setTimeout(onEnd, 500);
               });
 
               stream.once("end", onEnd);
@@ -635,7 +713,7 @@ export async function probeProxyEgress(node: ProxyNode, timeoutMs = 3000): Promi
   const echoUrl = process.env.PROXY_ECHO_URL || "http://api.ipify.org?format=json";
 
   try {
-    let probeRes: { latencyMs: number; egressIp?: string; geoCountry?: string };
+    let probeRes: { latencyMs: number; egressIp?: string; geoCountry?: string; warning?: string };
 
     if (node.protocol === "socks5") {
       probeRes = await probeSocks5Proxy(node, echoUrl, timeoutMs);
@@ -649,6 +727,7 @@ export async function probeProxyEgress(node: ProxyNode, timeoutMs = 3000): Promi
       latencyMs: probeRes.latencyMs,
       egressIp: probeRes.egressIp,
       geoCountry: probeRes.geoCountry,
+      warning: probeRes.warning,
       checkedAt,
     };
     tryUpdateStoredProxyCheck(node.id, result);
