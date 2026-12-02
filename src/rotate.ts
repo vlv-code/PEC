@@ -196,7 +196,8 @@ export function validateSafeEndpointUrl(urlStr: string): { valid: boolean; error
     if (process.env.ALLOW_INTERNAL_PANEL !== "true" && isPrivateOrLoopbackHost(hostname)) {
       return {
         valid: false,
-        error: "Access to loopback or private network endpoints is prohibited (SSRF prevention)",
+        error:
+          "Access to loopback or private network endpoints is prohibited (SSRF prevention) — set ALLOW_INTERNAL_PANEL=true on the server to allow private-network panels (owner-only setting)",
       };
     }
 
@@ -229,7 +230,10 @@ export async function validateSafeEndpointUrlAsync(rawUrl: string): Promise<Endp
     const lookupResult = await dns.promises.lookup(hostname, { all: true });
     for (const addr of lookupResult) {
       if (isPrivateOrLoopbackHost(addr.address)) {
-        return { valid: false, error: `Hostname resolves to private address ${addr.address} (SSRF prevention)` };
+        return {
+          valid: false,
+          error: `Hostname resolves to private address ${addr.address} (SSRF prevention) — set ALLOW_INTERNAL_PANEL=true on the server to allow private-network panels (owner-only setting)`,
+        };
       }
     }
     return { valid: true, addresses: lookupResult };
