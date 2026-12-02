@@ -49,6 +49,48 @@ services:
       - XUI_ADMIN_PASS=${XUI_ADMIN_PASS:-}
       - XUI_INBOUND_REMARK=${XUI_INBOUND_REMARK:-squid-in}
       - ROTATION_INTERVAL_MIN=${ROTATION_INTERVAL_MIN:-1440}
+      # AD-DX/AUDIT: deny-by-default panel access flag (see .env.example)
+      - ALLOW_INTERNAL_PANEL=${ALLOW_INTERNAL_PANEL:-false}
+      # Active Directory / LDAP integration (off by default; defaults are
+      # safe - see .env.example for the full field reference). AD_CACHE_PATH /
+      # AD_CONFIG_PATH default into /app/data so settings survive redeploys.
+      - AD_ENABLED=${AD_ENABLED:-false}
+      - AD_LDAP_URL=${AD_LDAP_URL:-}
+      - AD_BIND_DN=${AD_BIND_DN:-}
+      - AD_BIND_PASSWORD=${AD_BIND_PASSWORD:-}
+      - AD_SEARCH_BASE=${AD_SEARCH_BASE:-}
+      - AD_REQUIRED_GROUP_DN=${AD_REQUIRED_GROUP_DN:-}
+      - AD_SYNC_INTERVAL_SEC=${AD_SYNC_INTERVAL_SEC:-300}
+      - AD_CACHE_PATH=${AD_CACHE_PATH:-/app/data/ad_cache.json}
+      - AD_CONFIG_PATH=${AD_CONFIG_PATH:-/app/data/ad_config.json}
+      - AD_TLS_REJECT_UNAUTHORIZED=${AD_TLS_REJECT_UNAUTHORIZED:-true}
+      - AD_REJECT_UNKNOWN_USERS=${AD_REJECT_UNKNOWN_USERS:-true}
+      # Authenticode code signing (optional; empty values defer to the code
+      # defaults in codeSigner.ts - see .env.example for the full reference)
+      - CODE_SIGN_DIR=${CODE_SIGN_DIR:-}
+      - CODE_SIGN_PFX_PATH=${CODE_SIGN_PFX_PATH:-}
+      - CODE_SIGN_MASTER_KEY=${CODE_SIGN_MASTER_KEY:-}
+      - CODE_SIGN_ISSUER=${CODE_SIGN_ISSUER:-}
+      - CODE_SIGN_SUBJECT=${CODE_SIGN_SUBJECT:-}
+      - CODE_SIGN_PASSWORD=${CODE_SIGN_PASSWORD:-}
+      - CODE_SIGN_TYPE=${CODE_SIGN_TYPE:-commercial}
+      - CODE_SIGN_TIMESTAMP_URL=${CODE_SIGN_TIMESTAMP_URL:-http://timestamp.digicert.com}
+      # Misc runtime knobs (COMPOSE-ENV-WIRING: everything documented in
+      # .env.example is either wired here or marked host-run-only there)
+      - ADMIN_USERNAME=${ADMIN_USERNAME:-admin}
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      - LOG_FORMAT=${LOG_FORMAT:-}
+      - PROXY_HOST=${PROXY_HOST:-10.0.0.1}
+      - PROXY_PORT=${PROXY_PORT:-10809}
+      - PROXY_ECHO_URL=${PROXY_ECHO_URL:-}
+      - PROBE_INSECURE_TLS=${PROBE_INSECURE_TLS:-false}
+      - PEC_METRICS_PUBLIC=${PEC_METRICS_PUBLIC:-false}
+      - PEC_SYNC_INTERVAL_MIN=${PEC_SYNC_INTERVAL_MIN:-15}
+      - PEC_PRIVATE_KEY_PATH=${PEC_PRIVATE_KEY_PATH:-}
+      - PEC_PRIVATE_KEY_PEM=${PEC_PRIVATE_KEY_PEM:-}
+      - APP_BUILD_CONFIG=/app/data/app_build_config.json
+      - APP_BUILD_INFO=/app/data/app_build_info.json
+      - UPDATE_CHECK_REPO=${UPDATE_CHECK_REPO:-vlv-code/PEC}
       - PAC_SIGNING_SECRET=${PAC_SIGNING_SECRET:-}
       - PAC_REQUIRE_SIGNATURE=${PAC_REQUIRE_SIGNATURE:-false}
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
