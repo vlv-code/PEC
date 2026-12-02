@@ -284,6 +284,14 @@ Access the dashboard at `http://localhost:3000`.
 
 ### Option 2: Docker Compose (Recommended for Production)
 
+> ⚠️ **New environment variables go in TWO places.** Docker Compose only passes
+> variables that are declared in the `environment:` section of the `pec-server`
+> service. Adding a variable to `.env` alone will NOT change the container:
+> also add a `- VAR=${VAR:-default}` line to `docker-compose.yml` (and
+> `docker-compose.prod.yml`), then `docker compose up -d`. Verify with
+> `docker compose config | grep VAR` or `docker exec pec-proxy-server printenv VAR`.
+
+
 ```bash
 # 1. Configure your environment
 cp .env.example .env
