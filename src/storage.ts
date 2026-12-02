@@ -169,7 +169,7 @@ export function getRoutingPresetsPath(): string {
 // hex digest (64 lowercase hex chars -> path-traversal safe by validation).
 // ============================================================================
 
-const GEOFILE_ID_PATTERN = /^[a-f0-9]{64}$/;
+export const GEOFILE_ID_PATTERN = /^[a-f0-9]{64}$/;
 
 export function getGeofilesDir(): string {
   return path.resolve(process.env.GEOFILES_DIR || path.join(getDataDir(), "geofiles"));
@@ -219,6 +219,25 @@ export function getGeofileName(fileId: string): string | null {
     if (fs.existsSync(filePath)) return path.basename(filePath);
   }
   return null;
+}
+
+/**
+ * GEOFILE-GC-DESIGN: the single source of truth for geofile references is
+ * routing_presets.json — every preset's sources[].fileId (kind-agnostic, so
+ * future source kinds carrying a fileId are covered automatically). Profile
+ * and fleet sync payloads never reference geofiles (they carry only
+ * proc/hosts/ports), and snapshot `entries` without a fileId are not links.
+ */
+export function collectReferencedGeofileIds(): Set<string> {
+  const referenced = new Set<string>();
+  for (const preset of getRoutingPresets()) {
+    for (const source of preset.sources || []) {
+      if (source && typeof (source as any).fileId === "string" && (source as any).fileId) {
+        referenced.add((source as any).fileId as string);
+      }
+    }
+  }
+  return referenced;
 }
 
 export function saveRoutingPresets(items: RoutingPresetItem[]): void {
