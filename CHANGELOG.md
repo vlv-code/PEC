@@ -2,6 +2,15 @@
 
 Все заметные изменения в проекте **PEC - Proxy Extension Corp** документируются в этом файле.
 
+## [v1.0.8] - 2026-12-03
+
+Восьмой патч официального релиза (fixes-by-feedback).
+
+### 🔧 Исправления
+- **3XUI-SYNC-READONLY**: `POST /api/proxies/:id/sync` и кнопка «Синхронизировать» в таблице прокси больше не ротируют пароль по умолчанию (`rotatePassword: false`, ротация только при явном `rotatePassword: true`); в `sync3xuiInboundByTag` теперь корректно пробрасывается флаг `insecureTls` панели (или `insecureSkipVerify` из глобальных настроек ротации).
+- **SCHEDULER-PANELS-GUARD**: фоновый планировщик ротации (`src/scheduler.ts`) пропускает тики автоматической ротации, если настроены 3x-ui панели и у всех из них `rotationEnabled=false` (добавлены 6 тестов в `test/schedulerPanels.test.ts`).
+- **WIN-SYNC-SNAPSHOT**: в нативном Windows-клиенте (`pec_sync.h`, `main.c`, `main_imgui.cpp`) обновления от сервера теперь собираются на heap-снапшоте `syncProf` вместо прямой мутации живого `g_profile` до вызова `UnapplyProfile()` при `WM_APP_RELOAD_PROFILE` (устранена гонка обнуления `nativeIds` и рассинхрон правил при переключении узлов); при смене активного прокси сохраняется `slot0Id` на `cfg[0]`, чтобы корпоративные `PROXY`-правила следовали за выбранным основным шлюзом.
+
 ## [v1.0.7] - 2026-11-26
 
 Шестой патч официального релиза (fixes-by-feedback).
