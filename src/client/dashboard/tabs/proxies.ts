@@ -49,7 +49,7 @@ export function renderProxiesTable(proxies: any[]) {
         const checkBtn = '<button type="button" class="btn-secondary btn-check-proxy" style="font-size: 11px; padding: 3px 6px;" data-id="' + esc(px.id) + '" title="' + esc(t('btnCheckProxy', 'Check proxy latency and egress IP')) + '"><img src="/icons/bolt.png" class="icon-inline-sm" alt="check"></button>';
 
         const syncBtn = px.type === '3x-ui'
-          ? '<button type="button" class="btn-secondary btn-sync-proxy" style="font-size: 11px; padding: 3px 6px;" data-id="' + esc(px.id) + '" title="' + esc(t('btnSyncProxy', 'Sync & Rotate')) + '"><img src="/icons/sync.png" class="icon-inline-sm" alt="sync"></button>'
+          ? '<button type="button" class="btn-secondary btn-sync-proxy" style="font-size: 11px; padding: 3px 6px;" data-id="' + esc(px.id) + '" title="' + esc(t('btnSyncProxy', 'Sync')) + '"><img src="/icons/sync.png" class="icon-inline-sm" alt="sync"></button>'
           : '';
 
         const socksAuthWarn = (px.protocol === 'socks5' && px.username)
@@ -313,7 +313,7 @@ export async function syncProxy(id: string) {
     const res = await adminFetch('/api/proxies/' + encodeURIComponent(id) + '/sync', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ rotatePassword: true })
+      body: JSON.stringify({ rotatePassword: false })
     });
     const data = await res.json().catch(() => ({}));
     if (res.ok && data.ok) {

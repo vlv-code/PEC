@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { RotationConfig, RotationHistoryItem } from "./types.js";
-import { executeRotation, validateSafeEndpointUrl } from "./rotate.js";
+import { executeRotation, validateSafeEndpointUrl, getAll3xuiPanels } from "./rotate.js";
 import { writeJsonAtomic, readJsonStore } from "./jsonStore.js";
 import { getRotationConfigPath, getRotationHistoryPath } from "./storage.js";
 import { logger } from "./logger.js";
@@ -295,6 +295,12 @@ function armRotationInterval() {
   logger.info(`[scheduler] Rotation timer armed: interval=${intervalMinutes}m, next=${currentConfig.nextRotationAt}`);
 
   timerHandle = setInterval(async () => {
+    const panels = getAll3xuiPanels(false);
+    const hasEnabledPanel = panels.some((p) => p.rotationEnabled);
+    if (panels.length > 0 && !hasEnabledPanel) {
+      logger.info("[scheduler] Skipping scheduled rotation: all 3x-ui panels have rotation disabled.");
+      return;
+    }
     logger.info("[scheduler] Triggering scheduled password rotation...");
     try {
       await runManualRotation();
