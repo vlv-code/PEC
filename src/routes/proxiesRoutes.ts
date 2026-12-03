@@ -237,12 +237,14 @@ export function createProxiesRouter(): Router {
       let panelUrl = "";
       let adminUser = "";
       let adminPass = "";
+      let insecureTls: boolean | undefined;
       if (proxy.panelId) {
         const panel = get3xuiPanelById(proxy.panelId);
         if (panel) {
           panelUrl = panel.panelUrl;
           adminUser = panel.adminUser;
           adminPass = panel.adminPass;
+          insecureTls = panel.insecureTls;
         }
       }
       if (!panelUrl) {
@@ -250,13 +252,13 @@ export function createProxiesRouter(): Router {
         panelUrl = rotConfig.panelUrl;
         adminUser = rotConfig.adminUser;
         adminPass = rotConfig.adminPass;
+        insecureTls = rotConfig.insecureSkipVerify;
       }
       if (!panelUrl) {
         return { status: 400, body: { error: "3x-ui panel URL is not configured in rotation settings" } };
       }
 
-      const rotatePassword =
-        req.body?.rotatePassword !== undefined ? Boolean(req.body.rotatePassword) : true;
+      const rotatePassword = req.body?.rotatePassword === true;
 
       const syncResult = await sync3xuiInboundByTag({
         panelUrl,
@@ -265,6 +267,7 @@ export function createProxiesRouter(): Router {
         tag: proxy.tag,
         targetUsername: proxy.username,
         rotatePassword,
+        insecureTls,
       });
 
       if (!syncResult.ok) {

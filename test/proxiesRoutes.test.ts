@@ -451,6 +451,13 @@ test("POST /api/proxies/:id/sync: sync 3x-ui inbound and rotate password", async
         adminPass: "admin",
       });
 
+      // Default POST /api/proxies/:id/sync (without rotatePassword) must NOT rotate password
+      const resSyncReadOnly = await fetch(`${base}/api/proxies/${node3x.id}/sync`, {
+        method: "POST",
+      });
+      assert.strictEqual(resSyncReadOnly.status, 200);
+      assert.strictEqual(updatedPass, "", "default sync without rotatePassword=true must not update panel password");
+
       const resSync = await fetch(`${base}/api/proxies/${node3x.id}/sync`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },

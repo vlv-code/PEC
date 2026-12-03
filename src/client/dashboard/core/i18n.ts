@@ -334,7 +334,7 @@ export const I18N: Record<string, Record<string, string>> = {
         btnSetActive: 'Activate',
         btnEditProxy: 'Edit',
         btnDeleteProxy: 'Delete',
-        btnSyncProxy: 'Sync & Rotate',
+        btnSyncProxy: 'Sync',
         lblInsecureTls: 'Allow Insecure / Self-Signed TLS',
         titleAdd3xui: 'Add Proxy from 3x-ui by Inbound Tag',
         subAdd3xui: 'Enter inbound tag configured in your 3x-ui panel to fetch and link credentials.',
