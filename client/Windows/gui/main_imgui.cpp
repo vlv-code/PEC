@@ -733,23 +733,39 @@ static void SetProxyEnabled(bool enabled)
 static void SwitchActiveProxy(int cfgIndex)
 {
     std::string proxyName;
+    wchar_t selHost[128] = { 0 };
+    int selPort = 0;
+    {
+        ProfileLock lock;
+        if (cfgIndex <= 0 || cfgIndex >= g_profile.cfgCount) return;
+    }
+
+    UnapplyProfile();
     {
         ProfileLock lock;
         if (cfgIndex <= 0 || cfgIndex >= g_profile.cfgCount) return;
 
-        // Swap cfgIndex with cfg[0] to make it primary
+        UINT32 slot0Id = g_profile.cfg[0].storedId ? g_profile.cfg[0].storedId : 1;
+        UINT32 slotKId = g_profile.cfg[cfgIndex].storedId;
+
+        // Swap cfgIndex with cfg[0] to make it primary while preserving slot0Id on cfg[0]
+        // so corporate/default PROXY rules (cfgStoredId == 1) automatically follow it.
         PBConfig temp = g_profile.cfg[0];
         g_profile.cfg[0] = g_profile.cfg[cfgIndex];
         g_profile.cfg[cfgIndex] = temp;
+        g_profile.cfg[0].storedId = slot0Id;
+        g_profile.cfg[cfgIndex].storedId = slotKId;
+
+        lstrcpynW(selHost, g_profile.cfg[0].host, 128);
+        selPort = _wtoi(g_profile.cfg[0].port);
         proxyName = WToUtf8(g_profile.cfg[0].name[0] ? g_profile.cfg[0].name : g_profile.cfg[0].host);
     }
 
-    PecSyncSetSelectedProxy(g_profile.cfg[0].host, _wtoi(g_profile.cfg[0].port));
-    UnapplyProfile();
     ApplyConfigs();
     ApplyRules();
     SaveProfile();
     UpdateTitle(g_hWnd);
+    PecSyncSetSelectedProxy(selHost, selPort);
 
     char buf[256];
     snprintf(buf, sizeof(buf), T(S_LOG_PROXY_SWITCHED), proxyName.c_str());
@@ -2815,6 +2831,8 @@ LRESULT WINAPI WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 
     case WM_APP_RELOAD_PROFILE:
     {
+        // Unload active engine rules & proxy configs BEFORE PB_ProfileLoad zeroes nativeIds
+        UnapplyProfile();
         {
             ProfileLock lock;
             PB_ProfileLoad(g_activeProfile, &g_profile);
@@ -2823,9 +2841,9 @@ LRESULT WINAPI WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
             DwmSetWindowAttribute(hWnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &dm, sizeof(dm));
             DwmSetWindowAttribute(hWnd, 19, &dm, sizeof(dm));
         }
-        UnapplyProfile();
         ApplyConfigs();
         ApplyRules();
+        UpdateTitle(hWnd);
         LogAdd("Конфигурация обновлена с сервера.");
         return 0;
     }

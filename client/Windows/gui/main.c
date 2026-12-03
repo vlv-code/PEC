@@ -952,24 +952,14 @@ static void MainServerSetActive(void)
     int sel = ListView_GetNextItem(g_hSrvList, -1, LVNI_SELECTED);
     if (sel <= 0 || sel >= g_profile.cfgCount) return;
 
-    UINT32 oldPrimaryStoredId = g_profile.cfg[0].storedId;
-    UINT32 newPrimaryStoredId = g_profile.cfg[sel].storedId;
+    UINT32 slot0Id = g_profile.cfg[0].storedId ? g_profile.cfg[0].storedId : 1;
+    UINT32 slotKId = g_profile.cfg[sel].storedId;
 
     PBConfig tmp = g_profile.cfg[0];
     g_profile.cfg[0] = g_profile.cfg[sel];
     g_profile.cfg[sel] = tmp;
-
-    // Repoint default/primary rules to the new primary config ID
-    for (int i = 0; i < g_profile.ruleCount; i++)
-    {
-        if (g_profile.rule[i].cfgStoredId == oldPrimaryStoredId || g_profile.rule[i].cfgStoredId == 0)
-        {
-            if (_wcsicmp(g_profile.rule[i].action, L"PROXY") == 0)
-            {
-                g_profile.rule[i].cfgStoredId = newPrimaryStoredId;
-            }
-        }
-    }
+    g_profile.cfg[0].storedId = slot0Id;
+    g_profile.cfg[sel].storedId = slotKId;
 
     // Save and notify sync client
     PecSyncSetSelectedProxy(g_profile.cfg[0].host, _wtoi(g_profile.cfg[0].port));
@@ -1689,10 +1679,17 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             int targetIdx = id - IDM_PROXY_NODE_BASE;
             if (targetIdx > 0 && targetIdx < (int)g_profile.cfgCount)
             {
+                UINT32 slot0Id = g_profile.cfg[0].storedId ? g_profile.cfg[0].storedId : 1;
+                UINT32 slotKId = g_profile.cfg[targetIdx].storedId;
                 PBConfig tmp = g_profile.cfg[0];
                 g_profile.cfg[0] = g_profile.cfg[targetIdx];
                 g_profile.cfg[targetIdx] = tmp;
+                g_profile.cfg[0].storedId = slot0Id;
+                g_profile.cfg[targetIdx].storedId = slotKId;
+                PecSyncSetSelectedProxy(g_profile.cfg[0].host, _wtoi(g_profile.cfg[0].port));
+                PecProfileLock();
                 PB_ProfileSave(g_activeProfile, &g_profile);
+                PecProfileUnlock();
                 SwitchToProfile(g_activeProfile);
             }
             return 0;

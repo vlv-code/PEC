@@ -859,6 +859,19 @@ static DWORD WINAPI PecSyncThreadProc(LPVOID param)
                                         JVal* respRoot = json_parse(rBuf, rLen);
                                         if (respRoot && respRoot->type == J_OBJ)
                                         {
+                                            // Stage server updates on a heap snapshot (syncProf) rather than
+                                            // mutating live g_profile in place; otherwise nativeIds would be
+                                            // overwritten with 0 before WM_APP_RELOAD_PROFILE runs UnapplyProfile().
+                                            PBProfile* syncProf = (PBProfile*)calloc(1, sizeof(PBProfile));
+                                            BOOL syncSaveNeeded = FALSE;
+                                            BOOL syncReloadNeeded = FALSE;
+                                            if (syncProf)
+                                            {
+                                                PecProfileLock();
+                                                *syncProf = g_profile;
+                                                PecProfileUnlock();
+                                            }
+
                                             const char* issuedTok = json_str(respRoot, "instanceToken", NULL);
                                             if (issuedTok && issuedTok[0] != 0)
                                             {
@@ -866,13 +879,17 @@ static DWORD WINAPI PecSyncThreadProc(LPVOID param)
                                                 MultiByteToWideChar(CP_UTF8, 0, issuedTok, -1, wTok, 256);
                                                 PecProfileLock();
                                                 lstrcpynW(g_profile.pecSync.instanceToken, wTok, 256);
-                                                PB_ProfileSave(g_activeProfile, &g_profile);
                                                 PecProfileUnlock();
+                                                if (syncProf)
+                                                {
+                                                    lstrcpynW(syncProf->pecSync.instanceToken, wTok, 256);
+                                                    syncSaveNeeded = TRUE;
+                                                }
                                                 PecSaveInstanceToken(wTok);
                                             }
 
                                             JVal* actProxy = json_get(respRoot, "activeProxy");
-                                            if (actProxy && actProxy->type == J_OBJ)
+                                            if (syncProf && actProxy && actProxy->type == J_OBJ)
                                             {
                                                 const char* nHost = json_str(actProxy, "host", "");
                                                 long nPort = json_long(actProxy, "port", 0);
@@ -948,8 +965,7 @@ static DWORD WINAPI PecSyncThreadProc(LPVOID param)
 
                                                         if (newCount > 0)
                                                         {
-                                                            PecProfileLock();   // AUDIT-NAT-5: read-compare-write under one lock
-                                                            if (g_profile.cfgCount != newCount)
+                                                            if (syncProf->cfgCount != newCount)
                                                             {
                                                                 needsUpdate = TRUE;
                                                             }
@@ -957,12 +973,13 @@ static DWORD WINAPI PecSyncThreadProc(LPVOID param)
                                                             {
                                                                 for (int i = 0; i < newCount; i++)
                                                                 {
-                                                                    if (wcscmp(g_profile.cfg[i].host, newConfigs[i].host) != 0 ||
-                                                                        wcscmp(g_profile.cfg[i].port, newConfigs[i].port) != 0 ||
-                                                                        wcscmp(g_profile.cfg[i].user, newConfigs[i].user) != 0 ||
-                                                                        wcscmp(g_profile.cfg[i].pass, newConfigs[i].pass) != 0 ||
-                                                                        _wcsicmp(g_profile.cfg[i].type, newConfigs[i].type) != 0 ||
-                                                                        wcscmp(g_profile.cfg[i].name, newConfigs[i].name) != 0)
+                                                                    if (wcscmp(syncProf->cfg[i].host, newConfigs[i].host) != 0 ||
+                                                                        wcscmp(syncProf->cfg[i].port, newConfigs[i].port) != 0 ||
+                                                                        wcscmp(syncProf->cfg[i].user, newConfigs[i].user) != 0 ||
+                                                                        wcscmp(syncProf->cfg[i].pass, newConfigs[i].pass) != 0 ||
+                                                                        _wcsicmp(syncProf->cfg[i].type, newConfigs[i].type) != 0 ||
+                                                                        wcscmp(syncProf->cfg[i].name, newConfigs[i].name) != 0 ||
+                                                                        syncProf->cfg[i].storedId != newConfigs[i].storedId)
                                                                     {
                                                                         needsUpdate = TRUE;
                                                                         break;
@@ -971,15 +988,20 @@ static DWORD WINAPI PecSyncThreadProc(LPVOID param)
                                                             }
                                                             if (needsUpdate)
                                                             {
-                                                                g_profile.cfgCount = newCount;
+                                                                UINT32 prevSlot0Id = syncProf->cfgCount > 0 ? syncProf->cfg[0].storedId : 0;
+                                                                if (prevSlot0Id > 1)
+                                                                {
+                                                                    for (int r = 0; r < syncProf->ruleCount; r++)
+                                                                    {
+                                                                        if (syncProf->rule[r].cfgStoredId == prevSlot0Id)
+                                                                            syncProf->rule[r].cfgStoredId = 1;
+                                                                    }
+                                                                }
+                                                                syncProf->cfgCount = newCount;
                                                                 for (int i = 0; i < newCount; i++)
-                                                                    g_profile.cfg[i] = newConfigs[i];
-                                                                PB_ProfileSave(g_activeProfile, &g_profile);
-                                                            }
-                                                            PecProfileUnlock();
-                                                            if (needsUpdate && g_hSyncMainWnd)
-                                                            {
-                                                                PostMessageW(g_hSyncMainWnd, WM_APP_RELOAD_PROFILE, 0, 0);
+                                                                    syncProf->cfg[i] = newConfigs[i];
+                                                                syncSaveNeeded = TRUE;
+                                                                syncReloadNeeded = TRUE;
                                                             }
                                                         }
                                                         free(newConfigs);
@@ -987,48 +1009,43 @@ static DWORD WINAPI PecSyncThreadProc(LPVOID param)
                                                 }
                                                 else
                                                 {
-                                                    PecProfileLock();   // AUDIT-NAT-5: read-compare-write under one lock
-                                                    if (g_profile.cfgCount == 0)
+                                                    if (syncProf->cfgCount == 0)
                                                     {
                                                         if (cvOk)
                                                         {
-                                                            g_profile.cfgCount = 1;
-                                                            g_profile.cfg[0].storedId = 1;
-                                                            lstrcpynW(g_profile.cfg[0].name, L"Corporate Node", 64);
-                                                            g_profile.cfg[0].sendDomain = 1;
+                                                            syncProf->cfgCount = 1;
+                                                            syncProf->cfg[0].storedId = 1;
+                                                            lstrcpynW(syncProf->cfg[0].name, L"Corporate Node", 64);
+                                                            syncProf->cfg[0].sendDomain = 1;
                                                             needsUpdate = TRUE;
                                                         }
                                                     }
                                                     else if (cvOk &&
-                                                             (wcscmp(g_profile.cfg[0].host, wHost) != 0 ||
-                                                              wcscmp(g_profile.cfg[0].port, wPort) != 0 ||
-                                                              wcscmp(g_profile.cfg[0].user, wUser) != 0 ||
-                                                              wcscmp(g_profile.cfg[0].pass, wPass) != 0 ||
-                                                              _wcsicmp(g_profile.cfg[0].type, wProto) != 0))
+                                                             (wcscmp(syncProf->cfg[0].host, wHost) != 0 ||
+                                                              wcscmp(syncProf->cfg[0].port, wPort) != 0 ||
+                                                              wcscmp(syncProf->cfg[0].user, wUser) != 0 ||
+                                                              wcscmp(syncProf->cfg[0].pass, wPass) != 0 ||
+                                                              _wcsicmp(syncProf->cfg[0].type, wProto) != 0))
                                                     {
                                                         needsUpdate = TRUE;
                                                     }
 
                                                     if (needsUpdate)
                                                     {
-                                                        lstrcpynW(g_profile.cfg[0].host, wHost, 128);
-                                                        lstrcpynW(g_profile.cfg[0].port, wPort, 16);
-                                                        lstrcpynW(g_profile.cfg[0].user, wUser, 128);
-                                                        lstrcpynW(g_profile.cfg[0].pass, wPass, 128);
-                                                        lstrcpynW(g_profile.cfg[0].type, wProto, 16);
-                                                        PB_ProfileSave(g_activeProfile, &g_profile);
-                                                    }
-                                                    PecProfileUnlock();
-                                                    if (needsUpdate && g_hSyncMainWnd)
-                                                    {
-                                                        PostMessageW(g_hSyncMainWnd, WM_APP_RELOAD_PROFILE, 0, 0);
+                                                        lstrcpynW(syncProf->cfg[0].host, wHost, 128);
+                                                        lstrcpynW(syncProf->cfg[0].port, wPort, 16);
+                                                        lstrcpynW(syncProf->cfg[0].user, wUser, 128);
+                                                        lstrcpynW(syncProf->cfg[0].pass, wPass, 128);
+                                                        lstrcpynW(syncProf->cfg[0].type, wProto, 16);
+                                                        syncSaveNeeded = TRUE;
+                                                        syncReloadNeeded = TRUE;
                                                     }
                                                 }
                                             }
 
                                             // Dynamic sync of rules from PEC server panel
                                             JVal* sRules = json_get(respRoot, "serverRules");
-                                            if (sRules && sRules->type == J_ARR && sRules->child)
+                                            if (syncProf && sRules && sRules->type == J_ARR && sRules->child)
                                             {
                                                 PBRule* newRules = (PBRule*)calloc(PB_MAX_RULE, sizeof(PBRule));
                                                 if (newRules)
@@ -1086,7 +1103,6 @@ static DWORD WINAPI PecSyncThreadProc(LPVOID param)
                                                         {
                                                             int mergedCount = 0;
 
-                                                            PecProfileLock();   // AUDIT-NAT-5: merge reads + write under one lock
                                                             for (int i = 0; i < newRuleCount && mergedCount < PB_MAX_RULE; i++)
                                                             {
                                                                 mergedRules[mergedCount] = newRules[i];
@@ -1094,19 +1110,19 @@ static DWORD WINAPI PecSyncThreadProc(LPVOID param)
                                                                 mergedCount++;
                                                             }
 
-                                                            for (int i = 0; i < g_profile.ruleCount && mergedCount < PB_MAX_RULE; i++)
+                                                            for (int i = 0; i < syncProf->ruleCount && mergedCount < PB_MAX_RULE; i++)
                                                             {
-                                                                if (!g_profile.rule[i].isCorporate)
+                                                                if (!syncProf->rule[i].isCorporate)
                                                                 {
                                                                     // Deduplicate if user rule exactly matches a corporate rule definition
                                                                     BOOL dupOfCorp = FALSE;
                                                                     for (int c = 0; c < newRuleCount; c++)
                                                                     {
-                                                                        if (wcscmp(g_profile.rule[i].proc, newRules[c].proc) == 0 &&
-                                                                            wcscmp(g_profile.rule[i].hosts, newRules[c].hosts) == 0 &&
-                                                                            wcscmp(g_profile.rule[i].ports, newRules[c].ports) == 0 &&
-                                                                            _wcsicmp(g_profile.rule[i].proto, newRules[c].proto) == 0 &&
-                                                                            _wcsicmp(g_profile.rule[i].action, newRules[c].action) == 0)
+                                                                        if (wcscmp(syncProf->rule[i].proc, newRules[c].proc) == 0 &&
+                                                                            wcscmp(syncProf->rule[i].hosts, newRules[c].hosts) == 0 &&
+                                                                            wcscmp(syncProf->rule[i].ports, newRules[c].ports) == 0 &&
+                                                                            _wcsicmp(syncProf->rule[i].proto, newRules[c].proto) == 0 &&
+                                                                            _wcsicmp(syncProf->rule[i].action, newRules[c].action) == 0)
                                                                         {
                                                                             dupOfCorp = TRUE;
                                                                             break;
@@ -1114,23 +1130,23 @@ static DWORD WINAPI PecSyncThreadProc(LPVOID param)
                                                                     }
                                                                     if (!dupOfCorp)
                                                                     {
-                                                                        mergedRules[mergedCount++] = g_profile.rule[i];
+                                                                        mergedRules[mergedCount++] = syncProf->rule[i];
                                                                     }
                                                                 }
                                                             }
 
-                                                            BOOL rulesDiffer = (g_profile.ruleCount != mergedCount);
+                                                            BOOL rulesDiffer = (syncProf->ruleCount != mergedCount);
                                                             if (!rulesDiffer)
                                                             {
                                                                 for (int i = 0; i < mergedCount; i++)
                                                                 {
-                                                                    if (wcscmp(g_profile.rule[i].proc, mergedRules[i].proc) != 0 ||
-                                                                        wcscmp(g_profile.rule[i].hosts, mergedRules[i].hosts) != 0 ||
-                                                                        wcscmp(g_profile.rule[i].ports, mergedRules[i].ports) != 0 ||
-                                                                        _wcsicmp(g_profile.rule[i].proto, mergedRules[i].proto) != 0 ||
-                                                                        _wcsicmp(g_profile.rule[i].action, mergedRules[i].action) != 0 ||
-                                                                        g_profile.rule[i].enabled != mergedRules[i].enabled ||
-                                                                        g_profile.rule[i].isCorporate != mergedRules[i].isCorporate)
+                                                                    if (wcscmp(syncProf->rule[i].proc, mergedRules[i].proc) != 0 ||
+                                                                        wcscmp(syncProf->rule[i].hosts, mergedRules[i].hosts) != 0 ||
+                                                                        wcscmp(syncProf->rule[i].ports, mergedRules[i].ports) != 0 ||
+                                                                        _wcsicmp(syncProf->rule[i].proto, mergedRules[i].proto) != 0 ||
+                                                                        _wcsicmp(syncProf->rule[i].action, mergedRules[i].action) != 0 ||
+                                                                        syncProf->rule[i].enabled != mergedRules[i].enabled ||
+                                                                        syncProf->rule[i].isCorporate != mergedRules[i].isCorporate)
                                                                     {
                                                                         rulesDiffer = TRUE;
                                                                         break;
@@ -1139,23 +1155,15 @@ static DWORD WINAPI PecSyncThreadProc(LPVOID param)
                                                             }
                                                             if (rulesDiffer)
                                                             {
-                                                                g_profile.ruleCount = mergedCount;
+                                                                syncProf->ruleCount = mergedCount;
                                                                 for (int i = 0; i < mergedCount; i++)
                                                                 {
-                                                                    g_profile.rule[i] = mergedRules[i];
+                                                                    syncProf->rule[i] = mergedRules[i];
                                                                 }
-                                                                PB_ProfileSave(g_activeProfile, &g_profile);
-                                                            }
-                                                            PecProfileUnlock();
-
-                                                            if (rulesDiffer)
-                                                            {
+                                                                syncSaveNeeded = TRUE;
+                                                                syncReloadNeeded = TRUE;
                                                                 PB_WriteAppLog("PecSync: Правила маршрутизации синхронизированы (%d корп., %d польз.)",
                                                                     newRuleCount, mergedCount - newRuleCount);
-                                                                if (g_hSyncMainWnd)
-                                                                {
-                                                                    PostMessageW(g_hSyncMainWnd, WM_APP_RELOAD_PROFILE, 0, 0);
-                                                                }
                                                             }
                                                             free(mergedRules);
                                                         }
@@ -1168,16 +1176,17 @@ static DWORD WINAPI PecSyncThreadProc(LPVOID param)
                                             if (nInterval > 0 && nInterval <= 1440)
                                             {
                                                 PecProfileLock();
-                                                if (g_profile.pecSync.intervalMinutes != (int)nInterval)
-                                                {
-                                                    g_profile.pecSync.intervalMinutes = (int)nInterval;
-                                                    PB_ProfileSave(g_activeProfile, &g_profile);
-                                                }
+                                                g_profile.pecSync.intervalMinutes = (int)nInterval;
                                                 PecProfileUnlock();
+                                                if (syncProf && syncProf->pecSync.intervalMinutes != (int)nInterval)
+                                                {
+                                                    syncProf->pecSync.intervalMinutes = (int)nInterval;
+                                                    syncSaveNeeded = TRUE;
+                                                }
                                             }
 
                                             JVal* thObj = json_get(respRoot, "theme");
-                                            if (thObj && thObj->type == J_OBJ)
+                                            if (syncProf && thObj && thObj->type == J_OBJ)
                                             {
                                                 const char* szPreset = json_str(thObj, "preset", "cyber-blue");
                                                 const char* szMode   = json_str(thObj, "mode", "dark");
@@ -1193,46 +1202,46 @@ static DWORD WINAPI PecSyncThreadProc(LPVOID param)
                                                 MultiByteToWideChar(CP_UTF8, 0, szMode, -1, wMode, 32);
                                                 MultiByteToWideChar(CP_UTF8, 0, szLayout, -1, wLayout, 32);
 
-                                                BOOL themeChanged = FALSE;
-                                                PecProfileLock();   // AUDIT-NAT-5: theme read-compare-write under one lock
-                                                COLORREF primCol = g_profile.theme.primary;
-                                                COLORREF bgCol   = g_profile.theme.background;
-                                                COLORREF cardCol = g_profile.theme.card;
+                                                COLORREF primCol = syncProf->theme.primary;
+                                                COLORREF bgCol   = syncProf->theme.background;
+                                                COLORREF cardCol = syncProf->theme.card;
                                                 if (szPrim) primCol = PB_ParseHexColor(szPrim, primCol);
                                                 if (szBg)   bgCol   = PB_ParseHexColor(szBg, bgCol);
                                                 if (szCard) cardCol = PB_ParseHexColor(szCard, cardCol);
 
-                                                if (!g_profile.theme.hasTheme ||
-                                                    wcscmp(g_profile.theme.preset, wPreset) != 0 ||
-                                                    wcscmp(g_profile.theme.mode, wMode) != 0 ||
-                                                    wcscmp(g_profile.theme.layout, wLayout) != 0 ||
-                                                    g_profile.theme.primary != primCol ||
-                                                    g_profile.theme.background != bgCol ||
-                                                    g_profile.theme.card != cardCol)
+                                                if (!syncProf->theme.hasTheme ||
+                                                    wcscmp(syncProf->theme.preset, wPreset) != 0 ||
+                                                    wcscmp(syncProf->theme.mode, wMode) != 0 ||
+                                                    wcscmp(syncProf->theme.layout, wLayout) != 0 ||
+                                                    syncProf->theme.primary != primCol ||
+                                                    syncProf->theme.background != bgCol ||
+                                                    syncProf->theme.card != cardCol)
                                                 {
-                                                    g_profile.theme.hasTheme = 1;
-                                                    lstrcpynW(g_profile.theme.preset, wPreset, 64);
-                                                    lstrcpynW(g_profile.theme.mode, wMode, 32);
-                                                    lstrcpynW(g_profile.theme.layout, wLayout, 32);
-                                                    g_profile.theme.primary    = primCol;
-                                                    g_profile.theme.background = bgCol;
-                                                    g_profile.theme.card       = cardCol;
-                                                    themeChanged = TRUE;
-                                                }
-
-                                                if (themeChanged)
-                                                {
-                                                    PB_ProfileSave(g_activeProfile, &g_profile);
-                                                }
-                                                PecProfileUnlock();
-
-                                                if (themeChanged)
-                                                {
+                                                    syncProf->theme.hasTheme = 1;
+                                                    lstrcpynW(syncProf->theme.preset, wPreset, 64);
+                                                    lstrcpynW(syncProf->theme.mode, wMode, 32);
+                                                    lstrcpynW(syncProf->theme.layout, wLayout, 32);
+                                                    syncProf->theme.primary    = primCol;
+                                                    syncProf->theme.background = bgCol;
+                                                    syncProf->theme.card       = cardCol;
+                                                    syncSaveNeeded = TRUE;
+                                                    syncReloadNeeded = TRUE;
                                                     PB_WriteAppLog("PecSync: Тема оформления обновлена с сервера (%s, %s)", szPreset, szMode);
-                                                    if (g_hSyncMainWnd)
-                                                    {
-                                                        PostMessageW(g_hSyncMainWnd, WM_APP_RELOAD_PROFILE, 0, 0);
-                                                    }
+                                                }
+                                            }
+
+                                            if (syncProf)
+                                            {
+                                                if (syncSaveNeeded)
+                                                {
+                                                    PecProfileLock();
+                                                    PB_ProfileSave(g_activeProfile, syncProf);
+                                                    PecProfileUnlock();
+                                                }
+                                                free(syncProf);
+                                                if (syncReloadNeeded && g_hSyncMainWnd)
+                                                {
+                                                    PostMessageW(g_hSyncMainWnd, WM_APP_RELOAD_PROFILE, 0, 0);
                                                 }
                                             }
 
