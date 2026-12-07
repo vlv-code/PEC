@@ -1,3 +1,4 @@
+import "./helpers/setup.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import express from "express";
@@ -96,4 +97,3 @@ test("dashboard UI: fleet table contains multi-select header, sortable attribute
   assert.ok(js.includes("/api/instances/bulk-assign-proxy") || js.includes("/bulk-assign-proxy"), "dashboard.js must call bulk-assign-proxy");
   assert.ok(js.includes("/api/instances/bulk-delete") || js.includes("/bulk-delete"), "dashboard.js must call bulk-delete");
 });
-
