@@ -6,6 +6,7 @@ import { ensureKeyExists, packageExtension } from "./src/packager.js";
 import { startScheduler, stopScheduler } from "./src/scheduler.js";
 import { atomicWriteCreds, ensureCredsStore, getCredsStorePath } from "./src/rotate.js";
 import { securityHeadersMiddleware, safeCorsMiddleware, createTokenAuthMiddleware, resolveAdminToken } from "./src/middleware/security.js";
+import { assertPacSignatureEnv } from "./src/pacSigner.js";
 import { createCredsRouter } from "./src/routes/credsRoutes.js";
 import { createRoutingRouter } from "./src/routes/routingRoutes.js";
 import { createInstancesRouter } from "./src/routes/instancesRoutes.js";
@@ -81,6 +82,17 @@ try {
 }
 if (ADMIN_TOKEN === EXT_SHARED_TOKEN) {
   logger.error("[SECURITY WARNING] ADMIN_TOKEN must be distinct from EXT_SHARED_TOKEN - the fleet token ships in public artifacts.");
+  process.exit(1);
+}
+
+// AUDIT-SEC-VERDICT (b): PAC_REQUIRE_SIGNATURE=true without an explicit
+// PAC_SIGNING_SECRET would degrade the HMAC key to the fleet token, which is
+// public in CRX artifacts - the "required" signature becomes forgeable.
+// Fail fast at startup instead of silently weakening the mode.
+try {
+  assertPacSignatureEnv(process.env);
+} catch (err) {
+  logger.error("[pec-server] FATAL:", err instanceof Error ? err.message : err);
   process.exit(1);
 }
 
