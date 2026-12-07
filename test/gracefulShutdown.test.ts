@@ -3,6 +3,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
 import net from "node:net";
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -28,6 +30,12 @@ test("gracefulShutdown: server drains active keep-alive requests and rejects new
   const port = await getFreePort();
   const host = "127.0.0.1";
 
+  // AUDIT-QA-ISOLATION: the spawned server must never touch the real data/
+  // directory, even if helpers/setup.js ordering changes upstream — DATA_DIR
+  // is pinned to an explicit throwaway directory instead of relying on the
+  // inherited environment.
+  const isolatedDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "pec-graceful-"));
+
   const child = spawn(process.execPath, [TSX_CLI, SERVER_SCRIPT], {
     cwd: REPO_ROOT,
     env: {
@@ -38,11 +46,15 @@ test("gracefulShutdown: server drains active keep-alive requests and rejects new
       HOST: host,
       ADMIN_TOKEN: "test-admin-token-3891",
       EXT_SHARED_TOKEN: "test-ext-token-3891",
+      DATA_DIR: isolatedDataDir,
     },
     stdio: ["pipe", "pipe", "pipe", "ipc"],
   });
 
   t.after(() => {
+    try {
+      fs.rmSync(isolatedDataDir, { recursive: true, force: true });
+    } catch {}
     try {
       if (!child.killed) {
         child.kill("SIGKILL");
