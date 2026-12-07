@@ -159,16 +159,95 @@ function isPrivateOrLoopbackHost(hostname: string): boolean {
     const o3 = parseInt(match[3], 10);
     const o4 = parseInt(match[4], 10);
     if (o1 <= 255 && o2 <= 255 && o3 <= 255 && o4 <= 255) {
-      if (o1 === 10) return true;
-      if (o1 === 172 && o2 >= 16 && o2 <= 31) return true;
-      if (o1 === 192 && o2 === 168) return true;
-      if (o1 === 127) return true;
-      if (o1 === 0) return true;
-      if (o1 === 169 && o2 === 254) return true;
-      if (o1 === 100 && o2 >= 64 && o2 <= 127) return true;
+      return isPrivateOrReservedIpv4(o1, o2);
     }
   }
+
+  // AUDIT-SEC-VERDICT (c): NAT64 translation literals (RFC 6052 well-known
+  // 64:ff9b::/96 and RFC 8215 local-use 64:ff9b:1::/48) embed an IPv4 address
+  // in their tail - e.g. 64:ff9b::7f00:1 is 127.0.0.1 and 64:ff9b::a9fe:a9fe is
+  // the cloud metadata service. Without decoding, such literals sail past every
+  // IPv4 and metadata check above.
+  const nat64 = decodeNat64EmbeddedIpv4(cleanHost);
+  if (nat64) {
+    return isPrivateOrReservedIpv4(nat64[0], nat64[1]);
+  }
   return false;
+}
+
+/** Single source of truth for private/reserved IPv4 verdicts (first two octets). */
+function isPrivateOrReservedIpv4(o1: number, o2: number): boolean {
+  if (o1 === 10) return true; // RFC1918
+  if (o1 === 172 && o2 >= 16 && o2 <= 31) return true; // RFC1918
+  if (o1 === 192 && o2 === 168) return true; // RFC1918
+  if (o1 === 127) return true; // loopback
+  if (o1 === 0) return true; // this-network
+  if (o1 === 169 && o2 === 254) return true; // link-local (incl. metadata 169.254.169.254)
+  if (o1 === 100 && o2 >= 64 && o2 <= 127) return true; // CGNAT RFC6598
+  // AUDIT-SEC-VERDICT (c): reserved ranges reachable through translation
+  // prefixes and absent from the historical list.
+  if (o1 >= 224 && o1 <= 239) return true; // multicast 224.0.0.0/4
+  if (o1 >= 240) return true; // reserved + broadcast 240.0.0.0/4
+  if (o1 === 198 && o2 >= 18 && o2 <= 19) return true; // benchmarking 198.18.0.0/15
+  return false;
+}
+
+/**
+ * AUDIT-SEC-VERDICT (c): expand an IPv6 literal into 8 hextets and, when it
+ * carries an embedded IPv4 (NAT64 well-known 64:ff9b::/96 or RFC 8215 local-use
+ * 64:ff9b:1::/48), return that IPv4 octets for the private/reserved verdict.
+ * Accepts hex tails (64:ff9b::7f00:1) and the RFC 6052 §2.2 textual dotted-quad
+ * tails (64:ff9b::127.0.0.1, 64:ff9b:0:0:0:0:127.0.0.1). Returns null for
+ * anything that is not a NAT64 literal.
+ */
+function decodeNat64EmbeddedIpv4(host: string): [number, number, number, number] | null {
+  const lower = host.toLowerCase();
+  const wellKnown = lower.startsWith("64:ff9b:");
+  const localUse = lower.startsWith("64:ff9b:1:");
+  if (!wellKnown && !localUse) return null;
+
+  const groups = ((): number[] | null => {
+    let hexBody = lower;
+    // Convert a trailing dotted-quad tail (RFC 6052 §2.2) into two hextets
+    // before splitting, so compressed and expanded forms both normalize.
+    const tail = hexBody.match(/^(.*:)(\d{1,3}(?:\.\d{1,3}){3})$/);
+    if (tail) {
+      const o = tail[2].split(".").map(Number);
+      if (o.length !== 4 || o.some((x) => !Number.isInteger(x) || x > 255)) return null;
+      hexBody = `${tail[1]}${((o[0] << 8) | o[1]).toString(16)}:${((o[2] << 8) | o[3]).toString(16)}`;
+    }
+    const halves = hexBody.split("::");
+    if (halves.length > 2) return null;
+    const left = halves[0] ? halves[0].split(":").filter((s) => s !== "") : [];
+    const right = halves.length === 2 && halves[1] ? halves[1].split(":").filter((s) => s !== "") : [];
+    const missing = 8 - left.length - right.length;
+    if (halves.length === 1 && missing !== 0) return null;
+    if (missing < 0) return null;
+    const all = [...left, ...Array<string>(missing).fill("0"), ...right];
+    const vals = all.map((g) => (/^[0-9a-f]{1,4}$/.test(g) ? parseInt(g, 16) : -1));
+    if (vals.some((v) => v < 0)) return null;
+    return vals;
+  })();
+  if (!groups || groups.length !== 8) return null;
+
+  // Well-known 64:ff9b::/96: prefix groups 0-5 fixed, IPv4 in groups 6-7.
+  if (wellKnown && groups[0] === 0x0064 && groups[1] === 0xff9b && groups.slice(2, 6).every((g) => g === 0)) {
+    return [(groups[6] >> 8) & 0xff, groups[6] & 0xff, (groups[7] >> 8) & 0xff, groups[7] & 0xff];
+  }
+  // Local-use 64:ff9b:1::/48 (RFC 8215): prefix 0-2, u=0 (group 3),
+  // IPv4 in groups 4-5, suffix groups 6-7 zero.
+  if (
+    localUse &&
+    groups[0] === 0x0064 &&
+    groups[1] === 0xff9b &&
+    groups[2] === 0x0001 &&
+    groups[3] === 0 &&
+    groups[6] === 0 &&
+    groups[7] === 0
+  ) {
+    return [(groups[4] >> 8) & 0xff, groups[4] & 0xff, (groups[5] >> 8) & 0xff, groups[5] & 0xff];
+  }
+  return null;
 }
 
 export function validateSafeEndpointUrl(urlStr: string): { valid: boolean; error?: string } {

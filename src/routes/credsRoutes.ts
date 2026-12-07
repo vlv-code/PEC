@@ -503,9 +503,14 @@ export function createCredsRouter(getSharedToken: () => string): Router {
         }
       }
 
-      // Generate tailored PAC URL for this instance or profile (HMAC signed)
+      // Generate tailored PAC URL for this instance or profile (HMAC signed).
+      // AUDIT-SEC-VERDICT (b): the signature must cover every delivered URL
+      // parameter - proxyId picks the exposed node and instanceId drives the
+      // revocation gate, so an unsigned value would be tamperable by anyone
+      // holding one valid signed URL.
       const pacSecret = resolvePacSecret(getSharedToken);
-      const { exp, sig } = signPacUrlParams(assignedProfile.id, pacSecret, 86400);
+      const pacParams = { proxyId: effectiveNode?.id, instanceId };
+      const { exp, sig } = signPacUrlParams(assignedProfile.id, pacSecret, 86400, pacParams);
       const pacProxyQuery = effectiveNode ? `&proxyId=${encodeURIComponent(effectiveNode.id)}` : "";
       const pacInstanceQuery = instanceId ? `&instanceId=${encodeURIComponent(instanceId)}` : "";
       const pacUrl = `${getBaseUrl(req)}/proxy.pac?profileId=${encodeURIComponent(assignedProfile.id)}&exp=${exp}&sig=${sig}${pacProxyQuery}${pacInstanceQuery}`;
@@ -602,9 +607,19 @@ export function createCredsRouter(getSharedToken: () => string): Router {
       if (requireSig) {
         const expParam = typeof req.query.exp === "string" ? req.query.exp : "";
         const sigParam = typeof req.query.sig === "string" ? req.query.sig : "";
-        const effectiveProfileId = profile?.id || profileId || "";
+        // AUDIT-SEC-VERDICT (b): verify over the RAW requested profileId and the
+        // exact parameter set the URL delivers (symmetric with signPacUrlParams
+        // at /api/sync). Verifying over the profile RESOLVED after fallthrough
+        // (instance/group based) would let an unknown profileId self-heal onto
+        // whatever resolveProfileForInstance picks - binding the signature to
+        // the raw query value keeps every delivered parameter tamper-evident.
+        const effectiveProfileId = profileId || "";
+        const sigParams = {
+          proxyId: typeof req.query.proxyId === "string" ? req.query.proxyId : undefined,
+          instanceId: typeof req.query.instanceId === "string" ? req.query.instanceId : undefined,
+        };
         const pacSecret = resolvePacSecret(getSharedToken);
-        const verifyResult = verifyPacUrlParams(effectiveProfileId, expParam, sigParam, pacSecret);
+        const verifyResult = verifyPacUrlParams(effectiveProfileId, expParam, sigParam, pacSecret, sigParams);
         if (!verifyResult.valid) {
           recordAudit({
             ip: clientHost,
