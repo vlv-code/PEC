@@ -96,12 +96,24 @@ Architectural map, subsystem interaction, and data flows.
 - **Modules:** `src/loadEnv.ts` (`loadDockerSecrets`), `docker-compose.yml` / `docker-compose.prod.yml`, `.gitleaks.toml`, `.github/workflows/security.yml`.
 - **Function:** Compose deployments can inject all five sensitive variables (`ADMIN_TOKEN`, `EXT_SHARED_TOKEN`, `ADMIN_PASSWORD`, `PAC_SIGNING_SECRET`, `CODE_SIGN_MASTER_KEY`) as `<VAR>_FILE` Docker secrets, resolved by `loadDockerSecrets` with plain-env fallback. `.gitleaks.toml` extends the SHA-pinned gitleaks action with PEC-specific token patterns and fixture allowlists (AUDIT-INFRA-P3).
 
+### 2.11 Active Directory / LDAP Integration (Zero-Trust)
+- **Modules:** `src/adSync.ts` (`AdSyncService`), `src/routes/adRoutes.ts` (`/api/ad/*`: status, config, test, sync-now — admin-scoped), persistent config `data/ad_config.json` + cache `data/ad_cache.json` (`writeJsonAtomic`).
+- **Function:** LDAPS sync of domain users with recursive `memberOf` expansion and `userAccountControl` disabled-account filtering; `syncIntervalSec` clamped 5..86400 (anti-hot-loop, AUDIT-SRV-2). The sync result feeds the fleet kill-switch: `/api/sync` and `/api/app/sync` evaluate AD membership per `domainUser`, revoked users get DIRECT PAC output and a `DISABLE_PROXY` action to the extension (instant revocation, anti-spoofing binds `domainUser` to `instanceId`).
+
+### 2.12 Identity, Sessions & System Routes
+- **Modules:** `src/auth.ts` (scrypt password hashing, session tokens), `src/routes/authRoutes.ts` (`/api/auth/status`, `/setup-verify`, `/setup-credentials`, `/login` with login limiter), `src/routes/systemRoutes.ts`.
+- **System surface:** `GET /healthz` (liveness), `GET /api/status` (self-check), `/api/ip-echo` + `/ip-echo` (client IP echo), `GET /api/github/releases` + `/api/releases/github` (GitHub proxy), `GET /api/releases/update-channel` (admin; parses `updatecheck` from `updates.xml` + CRX sha256/size — REL-OBS-1 observability).
+
+### 2.13 Native Desktop IPC (GUI ↔ Service)
+- **Contract:** `client/Windows/src/service/pb_proto.h` — named-pipe request/response protocol, `PB_PROTO_VERSION = 4` (4: `PBOP_SET_LOG_ALL`; 3: `PBOP_SET_ENABLED` main switch; 2: per-rule localhost flag). Operations: `PBOP_HELLO` handshake (`-> PB_PROTO_VERSION`), proxy CRUD (`PBOP_ADD_PROXY`/`EDIT`/`DELETE`/`TEST_PROXY_START`), rules (`PBOP_ADD_RULE`/`ENABLE_RULE`/...), results/events as `PBEVT_*`. The GUI side calls via `pb_ipc.h` (`PbIpcCall`, version-mismatch → refuse). Both sides must bump `PB_PROTO_VERSION` together on any wire change.
+
 ---
 
 ## 3. Key Data Flows
 
 1. **Fleet Heartbeat & Sync:**
-   - Chrome Extension or PEC-App issues `POST /api/sync` or `GET /creds` with `X-Ext-Token` or `X-Fleet-Token`.
+   - Chrome Extension issues `POST /api/sync` or `GET /creds` with `X-Ext-Token` (the ONLY fleet header on these two routes — `credsRoutes.ts:214/:330`; there is no `X-Fleet-Token` fallback there).
+   - PEC-App issues `POST /api/app/sync`, which accepts `X-Fleet-Token` OR `X-Ext-Token` plus optional `X-Instance-Token`/`X-Admin-Token` (`appSyncRoutes.ts:54-56`); desktop release downloads also honor `X-Fleet-Token` (`releasesRoutes.ts:93-96`).
    - Rate limiters evaluate the sliding window.
    - Server registers/refreshes instance metadata in `instances.ts` and returns current proxy credentials and active routing policy.
 

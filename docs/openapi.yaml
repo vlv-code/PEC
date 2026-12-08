@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: PEC - Proxy Extension Corp Fleet & Management API
-  version: 1.0.0
+  version: 1.0.8
   license:
     name: AGPL-3.0-or-later
     url: https://www.gnu.org/licenses/agpl-3.0.html
@@ -38,7 +38,6 @@ paths:
         heartbeats, report active status, and receive current proxy credentials and routing policies.
       operationId: syncExtensionFleet
       security:
-        - FleetHeaderToken: []
         - ExtHeaderToken: []
         - AdminBearer: []
       requestBody:
