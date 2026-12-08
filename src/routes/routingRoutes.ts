@@ -28,45 +28,9 @@ import {
   parseGeodataBuffer,
   listGeodataTags,
 } from "../geodata/datParser.js";
-import { validateSafeEndpointUrlAsync, createSsrfPinnedFetch } from "../rotate.js";
+import { fetchSsrfValidatedUrl } from "../ssrfFetch.js";
 import { MAX_ROUTING_PRESET_ENTRIES, isWithinPresetEntryLimit } from "../routing.js";
 import { recordAudit, getClientIp } from "../audit.js";
-
-async function downloadBodyWithLimit(response: globalThis.Response, maxSize: number): Promise<Buffer> {
-  const clHeader = response.headers.get("content-length");
-  if (clHeader) {
-    const cl = parseInt(clHeader, 10);
-    if (!isNaN(cl) && cl > maxSize) {
-      throw new Error(`Downloaded file exceeds limit of ${Math.round(maxSize / (1024 * 1024))}MB`);
-    }
-  }
-
-  const reader = response.body?.getReader();
-  if (!reader) {
-    const ab = await response.arrayBuffer();
-    const buf = Buffer.from(ab);
-    if (buf.length > maxSize) {
-      throw new Error(`Downloaded file exceeds limit of ${Math.round(maxSize / (1024 * 1024))}MB`);
-    }
-    return buf;
-  }
-
-  const chunks: Uint8Array[] = [];
-  let totalBytes = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (value) {
-      totalBytes += value.length;
-      if (totalBytes > maxSize) {
-        try { reader.cancel(); } catch {}
-        throw new Error(`Downloaded file exceeds limit of ${Math.round(maxSize / (1024 * 1024))}MB`);
-      }
-      chunks.push(value);
-    }
-  }
-  return Buffer.concat(chunks);
-}
 
 // ============================================================================
 // GEO-PRESET-UX-2: layered preset sources (sources[]).
@@ -549,43 +513,13 @@ export function createRoutingRouter(): Router {
         return res.status(400).json({ error: "url is required" });
       }
 
-      const safeCheck = await validateSafeEndpointUrlAsync(url.trim());
-      if (!safeCheck.valid) {
-        return res.status(400).json({ error: "SSRF validation failed: target is forbidden" });
+      // AUDIT-SSRF-EXTRACT: single SSRF-validated fetch point (validate -> pin
+      // -> redirect refusal -> body cap); see src/ssrfFetch.ts.
+      const fetched = await fetchSsrfValidatedUrl(url.trim(), { fetchErrorLabel: "Failed to fetch URL" });
+      if (fetched.ok === false) {
+        return res.status(400).json({ error: fetched.error });
       }
-
-      // AUDIT-SEC-2: pin the connection to the DNS-verified addresses so a
-      // rebinding record flipped after validation cannot redirect this fetch.
-      const plan = await createSsrfPinnedFetch(url.trim());
-      if (!plan.valid) {
-        return res.status(400).json({ error: "SSRF validation failed: target is forbidden" });
-      }
-
-      let buffer: Buffer;
-      try {
-        let response: globalThis.Response;
-        try {
-          response = await plan.fetch(url.trim(), {
-            redirect: "manual",
-            signal: AbortSignal.timeout(10000),
-          });
-        } catch (fetchErr: any) {
-          return res.status(400).json({ error: `Failed to fetch URL: ${fetchErr?.message || fetchErr}` });
-        }
-
-        if (response.type === "opaqueredirect" || (response.status >= 300 && response.status < 400)) {
-          return res.status(400).json({ error: "HTTP redirects are forbidden for security reasons" });
-        }
-
-        if (!response.ok) {
-          return res.status(400).json({ error: `Remote server returned HTTP ${response.status}` });
-        }
-
-        const MAX_SIZE = 20 * 1024 * 1024; // 20MB
-        buffer = await downloadBodyWithLimit(response, MAX_SIZE);
-      } finally {
-        plan.close();
-      }
+      const buffer = fetched.buffer;
 
       const { entries, inferredType } = parseGeodataBuffer(buffer, url, type, tag);
       // AUDIT-SRV-P3: cap preset size at import so PAC generation cannot be
@@ -784,43 +718,13 @@ export function createRoutingRouter(): Router {
       const refreshedSnapshots = new Map<number, string[]>();
       for (const idx of urlLayerIdxs) {
         const layer = sources[idx] as Extract<PresetSource, { kind: "url" }>;
-        const safeCheck = await validateSafeEndpointUrlAsync(layer.url);
-        if (!safeCheck.valid) {
-          return res.status(400).json({ error: "SSRF validation failed: target is forbidden" });
+        // AUDIT-SSRF-EXTRACT: single SSRF-validated fetch point (validate -> pin
+        // -> redirect refusal -> body cap); see src/ssrfFetch.ts.
+        const fetched = await fetchSsrfValidatedUrl(layer.url, { fetchErrorLabel: "Failed to refresh URL" });
+        if (fetched.ok === false) {
+          return res.status(400).json({ error: fetched.error });
         }
-
-        // AUDIT-SEC-2: pin the connection to the DNS-verified addresses so a
-        // rebinding record flipped after validation cannot redirect this fetch.
-        const plan = await createSsrfPinnedFetch(layer.url);
-        if (!plan.valid) {
-          return res.status(400).json({ error: "SSRF validation failed: target is forbidden" });
-        }
-
-        let buffer: Buffer;
-        try {
-          let response: globalThis.Response;
-          try {
-            response = await plan.fetch(layer.url, {
-              redirect: "manual",
-              signal: AbortSignal.timeout(10000),
-            });
-          } catch (fetchErr: any) {
-            return res.status(400).json({ error: `Failed to refresh URL: ${fetchErr?.message || fetchErr}` });
-          }
-
-          if (response.type === "opaqueredirect" || (response.status >= 300 && response.status < 400)) {
-            return res.status(400).json({ error: "HTTP redirects are forbidden for security reasons" });
-          }
-
-          if (!response.ok) {
-            return res.status(400).json({ error: `Remote server returned HTTP ${response.status}` });
-          }
-
-          const MAX_SIZE = 20 * 1024 * 1024;
-          buffer = await downloadBodyWithLimit(response, MAX_SIZE);
-        } finally {
-          plan.close();
-        }
+        const buffer = fetched.buffer;
 
         const { entries, inferredType } = parseGeodataBuffer(buffer, layer.url, presetType, layer.tag);
         if (inferredType !== presetType) {
@@ -1128,32 +1032,13 @@ export function createRoutingRouter(): Router {
         const url = raw.url.trim();
         const tag = typeof raw.tag === "string" && raw.tag.trim() ? raw.tag.trim() : undefined;
 
-        const safeCheck = await validateSafeEndpointUrlAsync(url);
-        if (!safeCheck.valid) {
-          return res.status(400).json({ error: "SSRF validation failed: target is forbidden" });
+        // AUDIT-SSRF-EXTRACT: single SSRF-validated fetch point (validate -> pin
+        // -> redirect refusal -> body cap); see src/ssrfFetch.ts.
+        const fetched = await fetchSsrfValidatedUrl(url, { fetchErrorLabel: "Failed to fetch URL" });
+        if (fetched.ok === false) {
+          return res.status(400).json({ error: fetched.error });
         }
-        const plan = await createSsrfPinnedFetch(url);
-        if (!plan.valid) {
-          return res.status(400).json({ error: "SSRF validation failed: target is forbidden" });
-        }
-        let buffer: Buffer;
-        try {
-          let response: globalThis.Response;
-          try {
-            response = await plan.fetch(url, { redirect: "manual", signal: AbortSignal.timeout(10000) });
-          } catch (fetchErr: any) {
-            return res.status(400).json({ error: `Failed to fetch URL: ${fetchErr?.message || fetchErr}` });
-          }
-          if (response.type === "opaqueredirect" || (response.status >= 300 && response.status < 400)) {
-            return res.status(400).json({ error: "HTTP redirects are forbidden for security reasons" });
-          }
-          if (!response.ok) {
-            return res.status(400).json({ error: `Remote server returned HTTP ${response.status}` });
-          }
-          buffer = await downloadBodyWithLimit(response, 20 * 1024 * 1024);
-        } finally {
-          plan.close();
-        }
+        const buffer = fetched.buffer;
 
         const { entries, inferredType } = parseGeodataBuffer(buffer, url, presetType, tag);
         const validated = validatePresetSource({ kind: "url", url, ...(tag ? { tag } : {}), entries }, presetType, 0);
