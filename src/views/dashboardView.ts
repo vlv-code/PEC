@@ -31,7 +31,7 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
           <span id="dashboardBrandIcon" style="font-size: 22px; line-height: 1;">🛡️</span>
           <span data-i18n="appTitle">PEC - Proxy Extension Corp</span>
         </h1>
-        <p id="appSubtitle" style="font-size: 14px; color: var(--text-muted);" data-i18n="appSubtitle">Enterprise Proxy Synchronization</p>
+        <p id="appSubtitle" style="font-size: 14px; color: var(--text-muted);" data-i18n="appSubtitle">Корпоративная синхронизация прокси</p>
       </div>
       <div class="header-controls">
         <!-- 1. Refresh All (Icon Only - far left) -->
@@ -62,7 +62,7 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
 
             <!-- 1. Layout switcher (Compact Console & Cyber Terminal) -->
             <div style="margin-bottom: 10px;">
-              <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 4px;" data-i18n="lblSettingsLayout">Макет панели:</div>
+              <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 4px;" data-i18n="lblSettingsLayout">1. Стиль интерфейса сервера (Layout)</div>
               <div class="grid-form-2col" style="gap: 6px;">
                 <button type="button" id="optLayoutConsoleCard" class="popover-layout-btn" onclick="setServerLayout('console')">
                   <span style="font-size: 11px; font-weight: 600;">Console</span>
@@ -88,7 +88,7 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
 
             <!-- 3. Color palettes -->
             <div style="margin-bottom: 10px;">
-              <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 4px;" data-i18n="lblSettingsTheme">Цветовая гамма:</div>
+              <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 4px;" data-i18n="lblSettingsTheme">2. Цветовая палитра (Color Scheme)</div>
               <div style="display: flex; gap: 6px; justify-content: space-between;">
                 <button type="button" class="popover-theme-dot" id="btnThemeCyber" onclick="setServerTheme('cyber')" title="Cyber Blue">
                   <span style="background: #38bdf8;"></span>
@@ -189,7 +189,7 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
               <div id="hdrGhLatestInfo" style="font-size: 11.5px; margin-bottom: 8px; color: var(--text);"></div>
               <div id="hdrGhReleasesList" style="max-height: 120px; overflow-y: auto; background: var(--bg-card-subtle); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; margin-bottom: 8px; font-size: 11px;"></div>
               <div style="display: flex; justify-content: space-between; gap: 6px; padding-top: 6px; border-top: 1px solid var(--border);">
-                <button type="button" onclick="refreshGitHubReleasesNow()" class="btn-secondary" style="font-size: 11px; padding: 4px 8px; flex: 1;" data-i18n="btnCheckGhReleases">Проверить</button>
+                <button type="button" onclick="refreshGitHubReleasesNow()" class="btn-secondary" style="font-size: 11px; padding: 4px 8px; flex: 1;" data-i18n="btnCheckGhReleases">Проверить обновления</button>
                 <a href="https://github.com/vlv-code/PEC/releases" target="_blank" rel="noopener noreferrer" class="btn-secondary" style="font-size: 11px; padding: 4px 8px; text-decoration: none;">GitHub Релизы</a>
               </div>
             </div>
@@ -246,14 +246,14 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
 
     <!-- Navigation Tabs -->
     <div class="tabs-nav" role="tablist" aria-label="Панель навигации">
-      <button id="tabBtnRouting" class="tab-btn active" role="tab" aria-selected="true" aria-controls="tab-routing" tabindex="0" onclick="switchTab('routing')" data-tab="routing" data-i18n="tabBtnRouting"><img src="/icons/routing.png" class="icon-inline" alt="routing"> Маршрутизация и геобазы</button>
+      <button id="tabBtnRouting" class="tab-btn active" role="tab" aria-selected="true" aria-controls="tab-routing" tabindex="0" onclick="switchTab('routing')" data-tab="routing" data-i18n="tabBtnRouting"><img src="/icons/routing.png" class="icon-inline" alt="routing"> Маршрутизация и Гео-базы</button>
       <button id="tabBtnProxySettings" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-proxy-settings" tabindex="-1" onclick="switchTab('proxy-settings')" data-tab="proxy-settings" data-i18n="tabBtnProxySettings"><img src="/icons/server.png" class="icon-inline" alt="proxy"> Настройки прокси</button>
       <button id="tabBtnBuilder" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-builder" tabindex="-1" onclick="switchTab('builder')" data-tab="builder" data-i18n="tabBtnBuilder"><img src="/icons/palette.png" class="icon-inline" alt="builder"> Конструктор расширения</button>
       <button id="tabBtnAppStudio" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-app-studio" tabindex="-1" onclick="switchTab('app-studio')" data-tab="app-studio" data-i18n="tabBtnAppStudio"><img src="/icons/desktop.png" class="icon-inline" alt="app"> Конструктор приложения</button>
       <button id="tabBtnInstances" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-instances" tabindex="-1" onclick="switchTab('instances')" data-tab="instances" data-i18n="tabBtnInstances"><img src="/icons/devices.png" class="icon-inline" alt="fleet"> Флот</button>
-      <button id="tabBtnGpo" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-gpo" tabindex="-1" onclick="switchTab('gpo')" data-tab="gpo" data-i18n="tabBtnGpo"><img src="/icons/building.png" class="icon-inline" alt="gpo"> Развертывание GPO</button>
-      <button id="tabBtnReleases" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-releases" tabindex="-1" onclick="switchTab('releases')" data-tab="releases" data-i18n="tabBtnReleases"><img src="/icons/package.png" class="icon-inline" alt="releases"> Релизы и версионирование</button>
-      <button id="tabBtnLogs" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-logs" tabindex="-1" onclick="switchTab('logs')" data-tab="logs" data-i18n="tabBtnLogs"><img src="/icons/logs.png" class="icon-inline" alt="logs"> Аудит и тестирование</button>
+      <button id="tabBtnGpo" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-gpo" tabindex="-1" onclick="switchTab('gpo')" data-tab="gpo" data-i18n="tabBtnGpo"><img src="/icons/building.png" class="icon-inline" alt="gpo"> GPO &amp; Реестр Windows</button>
+      <button id="tabBtnReleases" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-releases" tabindex="-1" onclick="switchTab('releases')" data-tab="releases" data-i18n="tabBtnReleases"><img src="/icons/package.png" class="icon-inline" alt="releases"> Релизы и откат</button>
+      <button id="tabBtnLogs" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-logs" tabindex="-1" onclick="switchTab('logs')" data-tab="logs" data-i18n="tabBtnLogs"><img src="/icons/logs.png" class="icon-inline" alt="logs"> Аудит и Тестер API</button>
     </div>
 
     <!-- ==================== TAB 1: ROUTING & GEOBASES ==================== -->
@@ -274,12 +274,12 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
       <div id="branchExtView">
       <div class="card">
         <h2>
-          <span data-i18n="titleRoutingMatrix">Routing Profiles & Geo-Rules Matrix</span>
+          <span data-i18n="titleRoutingMatrix">Профили маршрутизации и матрица гео-правил</span>
           <div style="display: flex; gap: 8px;">
             <select id="profileSelect" onchange="loadSelectedProfile()" style="margin-bottom: 0; font-size: 13px; width: auto;">
               <option value="">Loading profiles...</option>
             </select>
-            <button onclick="createNewProfile()" class="btn-secondary" style="font-size: 12px;" data-i18n="btnNewProfile">+ New Profile</button>
+            <button onclick="createNewProfile()" class="btn-secondary" style="font-size: 12px;" data-i18n="btnNewProfile">+ Новый профиль</button>
           </div>
         </h2>
 
@@ -287,33 +287,33 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
         <div style="background: var(--card-inner); padding: 16px; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 16px;">
           <div class="grid-routing-matrix-header">
             <div>
-              <label for="profName" data-i18n="lblProfName">Profile Name</label>
+              <label for="profName" data-i18n="lblProfName">Название профиля</label>
               <input type="text" id="profName" style="margin-bottom: 0;" />
             </div>
             <div>
-              <label for="profDefaultPolicy" data-i18n="lblDefaultPolicy">Default Traffic Policy</label>
+              <label for="profDefaultPolicy" data-i18n="lblDefaultPolicy">Политика по умолчанию (Fallback)</label>
               <select id="profDefaultPolicy" style="margin-bottom: 0;">
-                <option value="direct" data-i18n="optPolicyDirect">DIRECT by Default (Selective Proxy)</option>
-                <option value="proxy" data-i18n="optPolicyProxy">PROXY by Default (Full Tunnel)</option>
+                <option value="direct" data-i18n="optPolicyDirect">DIRECT по умолчанию (Выборочный прокси)</option>
+                <option value="proxy" data-i18n="optPolicyProxy">PROXY по умолчанию (Полный туннель)</option>
               </select>
             </div>
             <div>
-              <label for="profTargetScope" data-i18n="lblTargetScope">Deployment Target Scope</label>
+              <label for="profTargetScope" data-i18n="lblTargetScope">Целевая область применения</label>
               <select id="profTargetScope" style="margin-bottom: 0;">
-                <option value="all" data-i18n="optScopeAll">All Devices (Global Default)</option>
-                <option value="group" data-i18n="optScopeGroup">Target AD / Device Group</option>
-                <option value="instances" data-i18n="optScopeInstances">Specific Selected Instances</option>
+                <option value="all" data-i18n="optScopeAll">Все устройства (Глобально по умолчанию)</option>
+                <option value="group" data-i18n="optScopeGroup">Целевая группа AD / Устройства</option>
+                <option value="instances" data-i18n="optScopeInstances">Отдельные выбранные устройства</option>
               </select>
             </div>
           </div>
 
           <div id="groupTargetRow" style="display: none; margin-bottom: 10px;">
-            <label for="profTargetGroup" data-i18n="lblTargetGroup">Target Group Name</label>
+            <label for="profTargetGroup" data-i18n="lblTargetGroup">Имя целевой группы</label>
             <input type="text" id="profTargetGroup" placeholder="e.g. SEC-Proxy-VPN-VIP or Dev-Team" data-i18n-ph="phTargetGroup" style="margin-bottom: 0;" />
           </div>
 
           <div id="instancesTargetRow" style="display: none; margin-bottom: 10px;">
-            <label for="profTargetInstancesList" data-i18n="lblTargetInstances">Target Instances</label>
+            <label for="profTargetInstancesList" data-i18n="lblTargetInstances">Выбранные устройства</label>
             <div id="profTargetInstancesList" style="max-height: 140px; overflow-y: auto; border: 1px solid var(--border); border-radius: 6px; padding: 8px; background: var(--bg-card-subtle);">
               <!-- Checkboxes for available instances rendered dynamically -->
             </div>
@@ -322,28 +322,24 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
           <div style="margin-bottom: 12px;">
             <label for="profFailClosed" style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px;">
               <input type="checkbox" id="profFailClosed" style="margin: 0; width: 16px; height: 16px;" />
-              <span data-i18n="lblFailClosed">Fail-Closed: Prevent direct fallback (DIRECT) if proxy drops (avoids IP leak)</span>
+              <span data-i18n="lblFailClosed">Fail-Closed: запретить прямой доступ (DIRECT) при падении прокси (защита от утечки IP)</span>
             </label>
           </div>
 
           <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px;">
-            <p style="font-size: 12px; color: var(--text-muted);" id="profDesc" data-i18n="profDescDefault">
-              Routing policy applied to matching browser instances.
-            </p>
+            <p style="font-size: 12px; color: var(--text-muted);" id="profDesc" data-i18n="profDescDefault">Политика маршрутизации, применяемая к соответствующим браузерам.</p>
             <div style="display: flex; align-items: center; gap: 8px;">
-              <span id="unsavedChangesBadge" class="unsaved-badge" style="display: none;"><img src="/icons/warning.png" class="icon-inline-sm" alt="warn"> <span data-i18n="lblUnsavedChanges">Unsaved Changes</span></span>
-              <button onclick="saveCurrentProfile()" data-i18n="btnSaveProfile">Save Routing Profile</button>
-              <button onclick="deleteCurrentProfile()" class="btn-danger" style="font-size: 12px;" data-i18n="btnDeleteProfile">Delete Profile</button>
-              <a id="btnPacPreview" href="/proxy.pac" target="_blank" class="btn-secondary" style="font-size: 12px;" data-i18n="btnPacPreview">View PAC Script</a>
+              <span id="unsavedChangesBadge" class="unsaved-badge" style="display: none;"><img src="/icons/warning.png" class="icon-inline-sm" alt="warn"> <span data-i18n="lblUnsavedChanges">Несохраненные изменения</span></span>
+              <button onclick="saveCurrentProfile()" data-i18n="btnSaveProfile">Сохранить профиль</button>
+              <button onclick="deleteCurrentProfile()" class="btn-danger" style="font-size: 12px;" data-i18n="btnDeleteProfile">Удалить профиль</button>
+              <a id="btnPacPreview" href="/proxy.pac" target="_blank" class="btn-secondary" style="font-size: 12px;" data-i18n="btnPacPreview">Открыть PAC-скрипт</a>
             </div>
           </div>
         </div>
 
         <!-- Quick Add GeoBase Presets -->
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-          <h3 style="font-size: 14px; font-weight: 600; margin-bottom: 0; color: var(--text);" data-i18n="titleGeoPresets">
-            Quick Add GeoBase & Domain Bundles
-          </h3>
+          <h3 style="font-size: 14px; font-weight: 600; margin-bottom: 0; color: var(--text);" data-i18n="titleGeoPresets">Быстрое добавление гео-баз и наборов доменов</h3>
           <button type="button" id="btnNewPreset" class="btn-secondary" style="font-size: 12px; padding: 4px 10px;" onclick="openPresetBuilderCreate()" data-i18n="btnNewPreset">
             <img src="/icons/download.png" class="icon-inline" alt="new"> + Новый пресет
           </button>
@@ -354,48 +350,46 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
 
         <!-- Custom Rule Adder -->
         <div style="background: var(--card-inner); padding: 14px; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 16px;">
-          <h4 style="font-size: 13px; font-weight: 600; margin-bottom: 10px;" data-i18n="titleCustomRule">Add Custom Domain / Subnet Rule</h4>
+          <h4 style="font-size: 13px; font-weight: 600; margin-bottom: 10px;" data-i18n="titleCustomRule">Добавить пользовательское правило для домена / подсети</h4>
           <div class="grid-routing-rule-form">
             <div>
-              <label for="newRuleName" data-i18n="lblRuleName">Rule Name</label>
+              <label for="newRuleName" data-i18n="lblRuleName">Название правила</label>
               <input type="text" id="newRuleName" placeholder="My Custom Rule" data-i18n-ph="phRuleName" style="margin-bottom: 0;" />
             </div>
             <div>
-              <label for="newRulePattern" data-i18n="lblRulePattern">Pattern (comma separated domains or CIDRs)</label>
+              <label for="newRulePattern" data-i18n="lblRulePattern">Шаблон (домены через запятую или CIDR подсети)</label>
               <input type="text" id="newRulePattern" placeholder="*.example.com, target-domain.org, 10.50.0.0/16" data-i18n-ph="phRulePattern" style="margin-bottom: 0;" />
             </div>
             <div>
-              <label for="newRuleAction" data-i18n="lblRuleAction">Action</label>
+              <label for="newRuleAction" data-i18n="lblRuleAction">Действие</label>
               <select id="newRuleAction" style="margin-bottom: 0;">
                 <option value="proxy" data-i18n="optActionProxy">PROXY</option>
                 <option value="direct" data-i18n="optActionDirect">DIRECT</option>
-                <option value="block" data-i18n="optActionBlock">BLOCK (Sinkhole)</option>
+                <option value="block" data-i18n="optActionBlock">BLOCK (Блокировать)</option>
               </select>
             </div>
             <div>
-              <button onclick="addCustomRule()" style="height: 38px;" data-i18n="btnAddRule">+ Add Rule</button>
+              <button onclick="addCustomRule()" style="height: 38px;" data-i18n="btnAddRule">+ Добавить правило</button>
             </div>
           </div>
         </div>
 
         <!-- Active Rules Table -->
-        <h3 style="font-size: 14px; font-weight: 600; margin-bottom: 10px; color: var(--text);" data-i18n="titleActiveRules">
-          Active Profile Rules Hierarchy (Evaluated Top-to-Bottom)
-        </h3>
+        <h3 style="font-size: 14px; font-weight: 600; margin-bottom: 10px; color: var(--text);" data-i18n="titleActiveRules">Иерархия правил профиля (Обработка сверху вниз)</h3>
         <div class="table-container">
           <table>
             <thead>
               <tr>
-                <th style="width: 40px;" data-i18n="thStatus">Status</th>
-                <th style="width: 70px;" data-i18n="thOrder">Order</th>
-                <th data-i18n="thRuleName">Rule Name</th>
-                <th data-i18n="thPattern">Pattern / Preset</th>
-                <th data-i18n="thAction">Action</th>
-                <th style="width: 170px;" data-i18n="thActions">Actions</th>
+                <th style="width: 40px;" data-i18n="thStatus">Статус</th>
+                <th style="width: 70px;" data-i18n="thOrder">Порядок</th>
+                <th data-i18n="thRuleName">Имя правила</th>
+                <th data-i18n="thPattern">Шаблон / Пресет</th>
+                <th data-i18n="thAction">Действие</th>
+                <th style="width: 170px;" data-i18n="thActions">Действия</th>
               </tr>
             </thead>
             <tbody id="rulesTableBody">
-              <tr><td colspan="6" style="text-align: center; color: var(--text-muted);" data-i18n="txtNoRules">No rules defined for this profile.</td></tr>
+              <tr><td colspan="6" style="text-align: center; color: var(--text-muted);" data-i18n="txtNoRules">Правила для этого профиля пока не заданы.</td></tr>
             </tbody>
           </table>
           <template id="tmplRuleReorderBtns" style="display: none;">
@@ -411,13 +405,11 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
         <div class="card">
           <h2>
             <div style="display: flex; align-items: center; gap: 8px;">
-              <span data-i18n="titleAppRoutingBranch">Правила приложения PEC-App (L3/L4 & Процессы)</span>
+              <span data-i18n="titleAppRoutingBranch">Правила десктоп-приложения PEC-App (L3/L4 &amp; Процессы)</span>
               <span class="badge badge-active" style="font-size: 11px;">WinDivert / Packet Filter</span>
             </div>
             <div style="display: flex; gap: 8px;">
-              <button type="button" id="btnSaveAppRulesBranch" onclick="saveAppRulesBranch()" style="font-size: 12px; background: var(--primary);" data-i18n="btnSaveAppRules">
-                💾 Сохранить правила десктоп-агента
-              </button>
+              <button type="button" id="btnSaveAppRulesBranch" onclick="saveAppRulesBranch()" style="font-size: 12px; background: var(--primary);" data-i18n="btnSaveAppRules">Сохранить правила десктоп-агента</button>
             </div>
           </h2>
 
@@ -426,7 +418,7 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
               <div style="flex: 1; min-width: 280px;">
                 <label for="branchAppIncludeExtensionRules" style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; font-weight: 600;">
                   <input type="checkbox" id="branchAppIncludeExtensionRules" style="margin: 0; width: 16px; height: 16px;" onchange="onBranchAppIncludeExtRulesChange()" />
-                  <span data-i18n="lblIncludeExtensionRules">Опционально подмешивать доменные правила расширений в десктоп-агент</span>
+                  <span data-i18n="lblIncludeExtensionRules">Опционально подмешивать доменные правила расширений в десктоп-агент (по умолчанию отключено)</span>
                 </label>
                 <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 4px; line-height: 1.4;">
                   По умолчанию правила браузерных расширений <strong>отключены</strong> для десктопного приложения. В десктопе действуют изолированные правила фильтрации процессов и портов (L3/L4). При включении доменные правила расширений будут дополнительно транслироваться в приложение при синхронизации.
@@ -463,7 +455,7 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
           <!-- Quick Add / Actions -->
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px;">
             <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
-              <span style="font-size: 11px; color: var(--text-muted);" data-i18n="lblQuickRules">Быстрые пресеты для десктопа:</span>
+              <span style="font-size: 11px; color: var(--text-muted);" data-i18n="lblQuickRules">Быстрые пресеты:</span>
               <button type="button" class="btn-secondary" style="font-size: 11px; padding: 4px 8px;" onclick="applyAppRulePreset('blocked_sites')" data-i18n="btnAppPresetBlockedSites">🌐 Сайты через прокси (*.youtube.com, x.com)</button>
               <button type="button" class="btn-secondary" style="font-size: 11px; padding: 4px 8px;" onclick="applyAppRulePreset('browsers')" data-i18n="btnAppPresetBrowsers">Браузеры Direct</button>
               <button type="button" class="btn-secondary" style="font-size: 11px; padding: 4px 8px;" onclick="applyAppRulePreset('devtools')" data-i18n="btnAppPresetDevtools">Разработка (curl, git, docker)</button>
@@ -508,32 +500,30 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
       <div id="noActiveProxyWarning" style="background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.4); border-left: 4px solid #f59e0b; padding: 12px 16px; border-radius: 6px; margin-bottom: 16px; display: none; align-items: flex-start; gap: 10px; font-size: 13px;">
         <img src="/icons/warning.png" class="icon-inline-lg" alt="warn">
         <div>
-          <strong data-i18n="warnNoActiveProxyTitle">No active upstream proxy.</strong>
-          <div data-i18n="warnNoActiveProxyDesc" style="margin-top: 2px;">Extensions are receiving placeholder <code>10.0.0.1:10809</code> and traffic will not flow. Add a proxy via "+ Add Manual Proxy" or "+ Add from 3x-ui" and click "Activate".</div>
+          <strong data-i18n="warnNoActiveProxyTitle">Нет активного upstream-прокси.</strong>
+          <div data-i18n="warnNoActiveProxyDesc" style="margin-top: 2px;">Расширения получают плейсхолдер <code>10.0.0.1:10809</code> и трафик не пойдёт. Добавьте прокси через кнопку «+ Add Manual Proxy» или «+ Add from 3x-ui» и нажмите «Activate».</div>
         </div>
       </div>
 
       <!-- 1. Upstream Proxy Nodes Registry Card -->
       <div class="card" style="margin-bottom: 16px;">
         <h2>
-          <span data-i18n="titleProxyRegistry">Proxy Registry</span>
+          <span data-i18n="titleProxyRegistry">Реестр прокси-серверов</span>
           <div style="display: flex; gap: 8px; flex-wrap: wrap;">
             <button type="button" id="btnCheckAllProxies" onclick="checkAllProxies()" class="btn-secondary" style="font-size: 12px;" data-i18n="btnCheckAllProxies">⚡ Проверить все</button>
-            <button type="button" id="btnAdd3xui" onclick="openAdd3xuiModal()" class="btn-secondary" style="font-size: 12px;" data-i18n="btnAdd3xui">+ Add from 3x-ui by Tag</button>
-            <button type="button" id="btnAddManual" onclick="openAddManualModal()" style="font-size: 12px;" data-i18n="btnAddManual">+ Add Manual Proxy</button>
+            <button type="button" id="btnAdd3xui" onclick="openAdd3xuiModal()" class="btn-secondary" style="font-size: 12px;" data-i18n="btnAdd3xui">+ Добавить по тегу из 3x-ui</button>
+            <button type="button" id="btnAddManual" onclick="openAddManualModal()" style="font-size: 12px;" data-i18n="btnAddManual">+ Добавить вручную</button>
           </div>
         </h2>
-        <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 14px;" data-i18n="subProxyRegistry">
-          Manage upstream corporate proxy servers, tag-based sync with 3x-ui inbounds, and manual nodes.
-        </p>
+        <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 14px;" data-i18n="subProxyRegistry">Управление вышестоящими корпоративными прокси, синхронизация с 3x-ui по тегам и ручные узлы.</p>
 
         <!-- Active PAC Directive Indicator Banner -->
         <div id="activePacDirectiveBanner" style="background: var(--card-inner); border: 1px solid var(--border); border-left: 4px solid var(--primary); padding: 10px 14px; border-radius: 6px; margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; flex-wrap: gap: 8px; font-size: 13px;">
           <div>
-            <strong data-i18n="lblActivePacDirective">Active PAC Directive:</strong>
+            <strong data-i18n="lblActivePacDirective">Активная директива PAC:</strong>
             <code id="activePacDirectiveText" style="color: var(--primary); font-weight: 700; margin-left: 6px;">DIRECT</code>
           </div>
-          <span id="activeProxyBadge" class="badge badge-offline" data-i18n="badgeNoActiveProxy">No Active Proxy</span>
+          <span id="activeProxyBadge" class="badge badge-offline" data-i18n="badgeNoActiveProxy">Нет активного прокси</span>
         </div>
 
         <!-- Table Container -->
@@ -541,20 +531,20 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
           <table id="proxiesTable">
             <thead>
               <tr>
-                <th style="width: 70px; text-align: center;" data-i18n="thProxyActive">Active</th>
-                <th data-i18n="thProxyTagName">Tag / Name</th>
-                <th data-i18n="thProxyType">Type</th>
-                <th data-i18n="thProxyProtocol">Protocol</th>
-                <th data-i18n="thProxyHostPort">Host : Port</th>
-                <th data-i18n="thProxyUser">User</th>
-                <th data-i18n="thProxyStatus">Status</th>
-                <th data-i18n="thProxyLatency">Latency</th>
-                <th data-i18n="thProxyEgress">Egress IP / Geo</th>
-                <th style="text-align: right;" data-i18n="thProxyActions">Actions</th>
+                <th style="width: 70px; text-align: center;" data-i18n="thProxyActive">Активен</th>
+                <th data-i18n="thProxyTagName">Тег / Имя</th>
+                <th data-i18n="thProxyType">Тип</th>
+                <th data-i18n="thProxyProtocol">Протокол</th>
+                <th data-i18n="thProxyHostPort">Хост : Порт</th>
+                <th data-i18n="thProxyUser">Пользователь</th>
+                <th data-i18n="thProxyStatus">Статус</th>
+                <th data-i18n="thProxyLatency">Задержка</th>
+                <th data-i18n="thProxyEgress">Egress IP / Гео</th>
+                <th style="text-align: right;" data-i18n="thProxyActions">Действия</th>
               </tr>
             </thead>
             <tbody id="proxiesTableBody">
-              <tr><td colspan="10" style="text-align: center; color: var(--text-muted);" data-i18n="txtNoProxies">Loading proxies...</td></tr>
+              <tr><td colspan="10" style="text-align: center; color: var(--text-muted);" data-i18n="txtNoProxies">Прокси-узлы еще не настроены.</td></tr>
             </tbody>
           </table>
         </div>
@@ -592,14 +582,14 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
       <!-- 3. Fleet Rotation Scheduler (grid-2) -->
       <div class="grid-2">
         <div class="card">
-          <h2 data-i18n="titleFleetRotScheduler">Планировщик ротации флота / Fleet Rotation Scheduler</h2>
+          <h2 data-i18n="titleFleetRotScheduler">Планировщик ротации флота</h2>
           <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;" data-i18n="descFleetRotScheduler">
             Автоматическая ротация учетных данных прокси по расписанию для всех серверов 3x-ui с активной ротацией (или локального хранилища).
           </p>
 
           <div class="grid-form-2col" style="margin-bottom: 16px;">
             <div>
-              <label for="rotInterval" data-i18n="lblRotInterval">Интервал ротации (минуты)</label>
+              <label for="rotInterval" data-i18n="lblRotInterval">Интервал ротации</label>
               <select id="rotInterval">
                 <option value="60">1 час</option>
                 <option value="180">3 часа</option>
@@ -611,49 +601,49 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
               </select>
             </div>
             <div>
-              <label for="rotEnabled" data-i18n="lblScheduler">Планировщик / Scheduler</label>
+              <label for="rotEnabled" data-i18n="lblScheduler">Планировщик</label>
               <select id="rotEnabled">
-                <option value="true" data-i18n="optSchedEnabled">Enabled (Auto)</option>
-                <option value="false" data-i18n="optSchedDisabled">Disabled</option>
+                <option value="true" data-i18n="optSchedEnabled">Включен (Авто)</option>
+                <option value="false" data-i18n="optSchedDisabled">Отключен</option>
               </select>
             </div>
           </div>
 
           <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-            <button onclick="saveRotationConfig()" data-i18n="btnSaveScheduler">Сохранить расписание</button>
-            <button onclick="manualRotate()" class="btn-secondary" style="font-weight: 600;" data-i18n="btnRotateNow">⚡ Ротировать сейчас</button>
+            <button onclick="saveRotationConfig()" data-i18n="btnSaveScheduler">Сохранить настройки планировщика</button>
+            <button onclick="manualRotate()" class="btn-secondary" style="font-weight: 600;" data-i18n="btnRotateNow">Ротировать пароль сейчас</button>
           </div>
         </div>
 
         <div id="widgetRotationStatus" class="card">
-          <h2 data-i18n="titleRotStatus">Rotation Status & History</h2>
+          <h2 data-i18n="titleRotStatus">Статус ротации и история</h2>
           <div class="stat-row">
-            <span class="stat-label" data-i18n="lblSchedStatus">Scheduler Status</span>
+            <span class="stat-label" data-i18n="lblSchedStatus">Статус планировщика</span>
             <span class="stat-value" id="rotStatusText">Idle</span>
           </div>
           <div class="stat-row">
-            <span class="stat-label" data-i18n="lblNextRun">Next Scheduled Run</span>
+            <span class="stat-label" data-i18n="lblNextRun">Следующий запуск</span>
             <span class="stat-value" id="rotNextRun">-</span>
           </div>
           <div class="stat-row">
-            <span class="stat-label" data-i18n="lblLastRot">Last Rotated At</span>
+            <span class="stat-label" data-i18n="lblLastRot">Последняя ротация</span>
             <span class="stat-value" id="rotLastRun">-</span>
           </div>
 
           <div id="rotHistoryList" style="margin-top: 16px;">
-            <label for="rotHistoryTable" data-i18n="lblRecentRot">Recent Password Rotations</label>
+            <label for="rotHistoryTable" data-i18n="lblRecentRot">Недавние ротации паролей</label>
             <div class="table-container">
               <table>
                 <thead>
                   <tr>
-                    <th data-i18n="thRotTime">Time</th>
-                    <th data-i18n="thRotSource">Source</th>
-                    <th data-i18n="thRotUser">User</th>
-                    <th data-i18n="thRotResult">Result</th>
+                    <th data-i18n="thRotTime">Время</th>
+                    <th data-i18n="thRotSource">Источник</th>
+                    <th data-i18n="thRotUser">Пользователь</th>
+                    <th data-i18n="thRotResult">Результат</th>
                   </tr>
                 </thead>
                 <tbody id="rotHistoryTable">
-                  <tr><td colspan="4" style="color: var(--text-muted); text-align: center;" data-i18n="txtNoRotEvents">No rotation events yet</td></tr>
+                  <tr><td colspan="4" style="color: var(--text-muted); text-align: center;" data-i18n="txtNoRotEvents">Событий ротации пока нет</td></tr>
                 </tbody>
               </table>
             </div>
@@ -669,12 +659,10 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
         <!-- Left Column: Visual, Preset & Feature Customizer -->
         <div class="card" style="margin-bottom: 0;">
           <h2>
-            <span data-i18n="titleBuilder">Extension Constructor & Customizer</span>
+            <span data-i18n="titleBuilder">Конструктор и кастомизатор расширения</span>
             <span class="badge badge-action-proxy" id="bldPresetBadge">Self-Service Pro</span>
           </h2>
-          <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 14px;" data-i18n="subBuilder">
-            Configure functional archetypes, visual styles, security leak guards, and user capabilities:
-          </p>
+          <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 14px;" data-i18n="subBuilder">Настройка функциональных архетипов, визуального стиля, защиты от утечек и возможностей пользователя:</p>
 
           <!-- 1. Interface Mode -->
           <div style="background: var(--card-inner); padding: 12px; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 14px;">
@@ -767,32 +755,32 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
           <input type="hidden" id="bldUiMode" value="popup" />
           <div class="grid-form-2-1">
             <div>
-              <label for="bldName" data-i18n="lblExtName">Extension Name</label>
+              <label for="bldName" data-i18n="lblExtName">Название расширения</label>
               <input type="text" id="bldName" oninput="onConfigChangeLive()" placeholder="Corp Proxy Auth & Sync" data-i18n-ph="phExtName" />
             </div>
             <div>
-              <label for="bldShortName" data-i18n="lblShortName">Short Name</label>
+              <label for="bldShortName" data-i18n="lblShortName">Короткое имя</label>
               <input type="text" id="bldShortName" oninput="onConfigChangeLive()" placeholder="CorpProxy" data-i18n-ph="phShortName" />
             </div>
           </div>
 
           <div class="grid-form-1-15">
             <div>
-              <label for="bldVersion" data-i18n="lblVersion">Version</label>
+              <label for="bldVersion" data-i18n="lblVersion">Версия</label>
               <input type="text" id="bldVersion" oninput="onConfigChangeLive()" placeholder="1.2.0" />
             </div>
             <div>
-              <label for="bldSyncInterval" data-i18n="lblSyncInterval" title="Интервал синхронизации" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Sync Interval</label>
+              <label for="bldSyncInterval" data-i18n="lblSyncInterval" title="Интервал синхронизации" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Интервал синхронизации</label>
               <select id="bldSyncInterval" onchange="onConfigChangeLive()" style="width: 100%;">
-                <option value="1" data-i18n="optSync1">Every 1 minute (test)</option>
-                <option value="2" data-i18n="optSync2">Every 2 minutes</option>
-                <option value="5" data-i18n="optSync5">Every 5 minutes</option>
-                <option value="10" data-i18n="optSync10">Every 10 minutes</option>
-                <option value="15" selected data-i18n="optSync15">Every 15 minutes</option>
-                <option value="30" data-i18n="optSync30">Every 30 minutes</option>
-                <option value="60" data-i18n="optSync60">Every 1 hour</option>
-                <option value="120" data-i18n="optSync120">Every 2 hours</option>
-                <option value="360" data-i18n="optSync360">Every 6 hours</option>
+                <option value="1" data-i18n="optSync1">Каждую 1 минуту (тест)</option>
+                <option value="2" data-i18n="optSync2">Каждые 2 минуты</option>
+                <option value="5" data-i18n="optSync5">Каждые 5 минут</option>
+                <option value="10" data-i18n="optSync10">Каждые 10 минут</option>
+                <option value="15" selected data-i18n="optSync15">Каждые 15 минут</option>
+                <option value="30" data-i18n="optSync30">Каждые 30 минут</option>
+                <option value="60" data-i18n="optSync60">Каждый 1 час</option>
+                <option value="120" data-i18n="optSync120">Каждые 2 часа</option>
+                <option value="360" data-i18n="optSync360">Каждые 6 часов</option>
               </select>
             </div>
           </div>
@@ -802,7 +790,7 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
 
           <div class="grid-form-1-15" style="margin-top: 10px;">
             <div>
-              <label for="bldThemeColor" data-i18n="lblBrandColor">Brand Theme Color</label>
+              <label for="bldThemeColor" data-i18n="lblBrandColor">Фирменный акцентный цвет</label>
               <input type="text" id="bldThemeColor" oninput="onConfigChangeLive()" placeholder="#0284c7" />
             </div>
             <div>
@@ -822,15 +810,15 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
             </div>
           </div>
 
-          <label for="bldDesc" data-i18n="lblExtDesc">Enterprise Description</label>
+          <label for="bldDesc" data-i18n="lblExtDesc">Корпоративное описание</label>
           <input type="text" id="bldDesc" oninput="onConfigChangeLive()" placeholder="Enterprise Chrome extension for automatic proxy synchronization" data-i18n-ph="phExtDesc" />
 
-          <label for="bldServerUrl" data-i18n="lblServerUrl">Sync Server Base URL (API Base URL)</label>
+          <label for="bldServerUrl" data-i18n="lblServerUrl">Сервер синхронизации (API Base URL)</label>
           <input type="text" id="bldServerUrl" oninput="onConfigChangeLive()" placeholder="https://pec.example.corp" data-i18n-ph="phServerUrl" />
 
-          <label for="bldUpdateUrl" data-i18n="lblUpdateUrl">Update Manifest XML URL (update_url)</label>
+          <label for="bldUpdateUrl" data-i18n="lblUpdateUrl">URL XML-манифеста обновлений (update_url)</label>
           <input type="text" id="bldUpdateUrl" oninput="onConfigChangeLive()" placeholder="https://pec.example.corp/updates/updates.xml" data-i18n-ph="phUpdateUrl" />
-          <div style="font-size: 11px; color: var(--text-muted); margin-top: -6px; margin-bottom: 10px;" data-i18n="hintUpdateUrl">Зашивается в manifest.json (update_url) и GPO. Если не заполнено, формируется автоматически как [Server URL]/updates/updates.xml</div>
+          <div style="font-size: 11px; color: var(--text-muted); margin-top: -6px; margin-bottom: 10px;" data-i18n="hintUpdateUrl">Зашивается в manifest.json (update_url) и GPO. Если пусто, формируется автоматически как [Server URL]/updates/updates.xml</div>
 
           <label for="bldToken" data-i18n="lblBldToken">Bootstrap-токен флота (EXT_SHARED_TOKEN)</label>
           <input type="text" id="bldToken" oninput="onConfigChangeLive()" placeholder="corp-proxy-secret-token" data-i18n-ph="phBldToken" />
@@ -845,23 +833,23 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
 
           <!-- 4. Security & User Feature Policies -->
           <div style="background: var(--card-inner); padding: 12px; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 14px;">
-            <label for="bldWebRtc" style="margin-bottom: 8px;" data-i18n="lblSecPolicies">Security & Leak Prevention Policies</label>
+            <label for="bldWebRtc" style="margin-bottom: 8px;" data-i18n="lblSecPolicies">Политики безопасности и защита от утечек</label>
             <div class="grid-form-2col" style="gap: 8px; font-size: 12px;">
               <label for="bldWebRtc" style="display: flex; align-items: center; gap: 8px; text-transform: none; color: var(--text); font-weight: normal; cursor: pointer;">
                 <input type="checkbox" id="bldWebRtc" checked onchange="onConfigChangeLive()" style="width: auto; margin-bottom: 0;" />
-                <span data-i18n="lblWebrtcShield">WebRTC IP Shield (no UDP leak)</span>
+                <span data-i18n="lblWebrtcShield">Защита WebRTC (предотвращение утечки IP)</span>
               </label>
               <label for="bldDnsGuard" style="display: flex; align-items: center; gap: 8px; text-transform: none; color: var(--text); font-weight: normal; cursor: pointer;">
                 <input type="checkbox" id="bldDnsGuard" checked onchange="onConfigChangeLive()" style="width: auto; margin-bottom: 0;" />
-                <span data-i18n="lblDnsGuard">DNS Leak Guard</span>
+                <span data-i18n="lblDnsGuard">Защита DNS (резолв через прокси)</span>
               </label>
               <label for="bldAutoProxy" style="display: flex; align-items: center; gap: 8px; text-transform: none; color: var(--text); font-weight: normal; cursor: pointer;">
                 <input type="checkbox" id="bldAutoProxy" checked onchange="onConfigChangeLive()" style="width: auto; margin-bottom: 0;" />
-                <span data-i18n="lblAutoProxy">Dynamic Proxy Enforcement</span>
+                <span data-i18n="lblAutoProxy">Принудительное применение PAC при старте</span>
               </label>
               <label for="builderAllowUserProxySwitch" style="display: flex; align-items: center; gap: 8px; text-transform: none; color: var(--text); font-weight: normal; cursor: pointer;">
                 <input type="checkbox" id="builderAllowUserProxySwitch" checked onchange="onConfigChangeLive()" style="width: auto; margin-bottom: 0;" />
-                <span data-i18n="lblAllowUserProxySwitch">Разрешить переключение прокси</span>
+                <span data-i18n="lblAllowUserProxySwitch">Разрешить пользователю переключать прокси в расширении</span>
               </label>
             </div>
             
@@ -876,7 +864,7 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
                 </select>
               </div>
               <div>
-                <label for="bldSupportUrl" style="font-size: 11px;" data-i18n="lblSupportUrl">IT Helpdesk Contact</label>
+                <label for="bldSupportUrl" style="font-size: 11px;" data-i18n="lblSupportUrl">Контакт службы поддержки</label>
                 <input type="text" id="bldSupportUrl" oninput="onConfigChangeLive()" placeholder="mailto:it-support@corp.local" data-i18n-ph="phSupportUrl" style="margin-bottom: 0; font-size: 12px;" />
               </div>
             </div>
@@ -893,12 +881,10 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
         <!-- Right Column: Live Interactive Chrome Extension Preview Sandbox -->
         <div class="card" style="margin-bottom: 0; display: flex; flex-direction: column;">
           <h2>
-            <span data-i18n="titleLivePreview">Live Extension Interactive Preview</span>
-            <span class="badge badge-online" id="previewSyncStatus" data-i18n="badgeSynced">Synced</span>
+            <span data-i18n="titleLivePreview">Интерактивный предпросмотр расширения</span>
+            <span class="badge badge-online" id="previewSyncStatus" data-i18n="badgeSynced">Синхронизировано</span>
           </h2>
-          <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 12px;" data-i18n="subLivePreview">
-            Full runtime sandbox mirroring real Chrome popup, icons, badge states, and events in real time:
-          </p>
+          <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 12px;" data-i18n="subLivePreview">Живая песочница, отображающая popup Chrome, иконки, бейджи и события в реальном времени:</p>
 
           <!-- Browser Mockup Frame -->
           <div class="browser-mock">
@@ -929,12 +915,10 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
               <!-- Stealth Mode Fallback Card -->
               <div id="stealthNotice" style="display: none; background: #0f172a; border: 1px solid var(--border); border-radius: 8px; padding: 24px; text-align: center; max-width: 320px;">
                 <div style="margin-bottom: 10px;"><img src="/icons/ghost.png" style="width: 38px; height: 38px;" alt="stealth"></div>
-                <h4 style="font-size: 15px; margin-bottom: 6px;" data-i18n="titleStealthNotice">Stealth Mode Enabled</h4>
-                <p style="font-size: 12px; color: var(--text-muted); line-height: 1.5;" data-i18n="subStealthNotice">
-                  The extension runs silently as an enterprise background service worker without a popup window. Traffic is routed dynamically via PAC policy.
-                </p>
+                <h4 style="font-size: 15px; margin-bottom: 6px;" data-i18n="titleStealthNotice">Включен скрытый режим (Stealth Mode)</h4>
+                <p style="font-size: 12px; color: var(--text-muted); line-height: 1.5;" data-i18n="subStealthNotice">Расширение работает в фоновом режиме без всплывающего окна. Трафик маршрутизируется динамически через PAC-скрипт.</p>
                 <div style="margin-top: 14px;">
-                  <span class="badge badge-action-proxy" data-i18n="badgeStealthActive">Icon Badge: Active</span>
+                  <span class="badge badge-action-proxy" data-i18n="badgeStealthActive">Бейдж иконки: Активен</span>
                 </div>
               </div>
             </div>
@@ -943,14 +927,14 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
           <!-- Interactive Simulator Controls -->
           <div style="background: var(--card-inner); padding: 10px; border-radius: 8px; border: 1px solid var(--border); margin-top: 12px;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-              <span style="font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase;" data-i18n="lblSimState">Simulated Extension State</span>
+              <span style="font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase;" data-i18n="lblSimState">Состояние симуляции расширения</span>
               <span id="simStateLabel" style="font-size: 11px; color: var(--success); font-weight: 600;">State: Online / Routing Active</span>
             </div>
             <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-              <button type="button" class="btn-secondary" onclick="simulateState('active')" style="font-size: 11px; padding: 4px 8px;" data-i18n="btnSimOnline">Online Proxy</button>
-              <button type="button" class="btn-secondary" onclick="simulateState('bypass')" style="font-size: 11px; padding: 4px 8px;" data-i18n="btnSimBypass">Bypassed</button>
-              <button type="button" class="btn-secondary" onclick="simulateState('offline')" style="font-size: 11px; padding: 4px 8px;" data-i18n="btnSimOffline">Offline Fallback</button>
-              <button type="button" class="btn-secondary" onclick="simulateState('error407')" style="font-size: 11px; padding: 4px 8px;" data-i18n="btnSimError">Re-Authenticating</button>
+              <button type="button" class="btn-secondary" onclick="simulateState('active')" style="font-size: 11px; padding: 4px 8px;" data-i18n="btnSimOnline"><img src="/icons/status-green.png" class="icon-inline-sm" alt="online"> Онлайн прокси</button>
+              <button type="button" class="btn-secondary" onclick="simulateState('bypass')" style="font-size: 11px; padding: 4px 8px;" data-i18n="btnSimBypass"><img src="/icons/status-yellow.png" class="icon-inline-sm" alt="pause"> Пауза 15м</button>
+              <button type="button" class="btn-secondary" onclick="simulateState('offline')" style="font-size: 11px; padding: 4px 8px;" data-i18n="btnSimOffline"><img src="/icons/status-red.png" class="icon-inline-sm" alt="offline"> Офлайн</button>
+              <button type="button" class="btn-secondary" onclick="simulateState('error407')" style="font-size: 11px; padding: 4px 8px;" data-i18n="btnSimError"><img src="/icons/sync.png" class="icon-inline-sm" alt="auth"> 407 Ре-аутентификация</button>
             </div>
           </div>
 
@@ -960,9 +944,9 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
       <!-- Bottom Full-Width Section: Source Code Internals Editor -->
       <div class="card">
         <h2>
-          <span data-i18n="titleCodeInternals">Extension Source Code Internals</span>
+          <span data-i18n="titleCodeInternals">Исходный код и внутренние файлы расширения</span>
           <div style="display: flex; gap: 10px; align-items: center;">
-            <span style="font-size: 12px; color: var(--text-muted);" data-i18n="lblActiveFile">Active File:</span>
+            <span style="font-size: 12px; color: var(--text-muted);" data-i18n="lblActiveFile">Активный файл:</span>
             <select id="codeFileSelect" onchange="loadFileContent()" style="margin-bottom: 0; font-size: 12px; width: auto;">
               <option value="popup.html">popup.html (Popup Markup & CSS)</option>
               <option value="popup.js">popup.js (Popup Script & Events)</option>
@@ -974,17 +958,17 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
           </div>
         </h2>
         <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 10px;" data-i18n="subCodeInternals">
-          Live Code Editor: Edits in <code>popup.html</code> or <code>popup.js</code> update the Interactive Preview instantly.
+          Редактор кода: изменения в <code>popup.html</code> или <code>popup.js</code> мгновенно обновляют интерактивный предпросмотр.
         </p>
 
         <div id="codeEditor" contenteditable="plaintext-only" spellcheck="false" oninput="onCodeEditorLiveChange()" style="min-height: 500px; max-height: 700px; width: 100%; box-sizing: border-box; font-family: var(--mono); font-size: 12px; margin-bottom: 10px; white-space: pre-wrap; word-break: break-all; line-height: 1.5; background: var(--bg-card-subtle, #0f172a); color: var(--text, #f8fafc); border: 1px solid var(--border); border-radius: 6px; padding: 12px; outline: none; overflow-y: auto;"></div>
 
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
-          <span id="codeStatus" style="font-size: 12px; color: var(--text-muted);" data-i18n="lblCodeReady">Ready</span>
+          <span id="codeStatus" style="font-size: 12px; color: var(--text-muted);" data-i18n="lblCodeReady">Готов</span>
           <div style="display: flex; gap: 8px;">
-            <button onclick="saveCurrentCodeFile()" class="btn-secondary" style="font-size: 12px;" data-i18n="btnSaveCode">Save File Edits & Apply</button>
-            <button onclick="downloadExtensionPackage('crx')" class="btn" style="font-size: 12px;" data-i18n="btnDownloadCrx">Download .CRX</button>
-            <button onclick="downloadExtensionPackage('zip')" class="btn-secondary" style="font-size: 12px;" data-i18n="btnDownloadZip">Download .ZIP</button>
+            <button onclick="saveCurrentCodeFile()" class="btn-secondary" style="font-size: 12px;" data-i18n="btnSaveCode">Сохранить изменения и применить</button>
+            <button onclick="downloadExtensionPackage('crx')" class="btn" style="font-size: 12px;" data-i18n="btnDownloadCrx">Скачать .CRX</button>
+            <button onclick="downloadExtensionPackage('zip')" class="btn-secondary" style="font-size: 12px;" data-i18n="btnDownloadZip">Скачать .ZIP</button>
           </div>
         </div>
       </div>
@@ -1024,7 +1008,7 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
                 <input type="text" id="appBuildVersion" value="2.2.0" oninput="onAppConfigChangeLive()" placeholder="2.2.0" />
               </div>
               <div>
-                <label for="appIconType" data-i18n="lblAppIconType">Иконка приложения (Эмодзи или PNG)</label>
+                <label for="appIconType" data-i18n="lblAppIconType">Иконка приложения</label>
                 <div style="display: flex; gap: 6px; align-items: center;">
                   <select id="appIconType" onchange="onAppConfigChangeLive()" style="margin-bottom: 0; flex: 1;">
                     <option value="shield">🛡️ Shield (Щит безопасности)</option>
@@ -1160,7 +1144,7 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
               </label>
               <label for="appLegacyWin7" style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12px;">
                 <input type="checkbox" id="appLegacyWin7" onchange="onAppConfigChangeLive()" />
-                <span data-i18n="lblAppLegacyWin7">Собрать для Windows 7 (Classic Win32 GUI)</span>
+                <span data-i18n="lblAppLegacyWin7">Собрать для Windows 7 (Классический Win32 GUI)</span>
               </label>
             </div>
 
@@ -1439,15 +1423,15 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
             <thead>
               <tr>
                 <th style="width: 38px; text-align: center;"><input type="checkbox" id="fleetSelectAll" title="Выбрать все"></th>
-                <th class="sortable-th" data-sort="id" tabindex="0" role="button" aria-sort="none"><span data-i18n="thInstId">Instance ID</span> <span class="sort-icon"></span></th>
+                <th class="sortable-th" data-sort="id" tabindex="0" role="button" aria-sort="none"><span data-i18n="thInstId">ID экземпляра</span> <span class="sort-icon"></span></th>
                 <th class="sortable-th" data-sort="user" tabindex="0" role="button" aria-sort="none"><span data-i18n="thInstUser">Пользователь</span> <span class="sort-icon"></span></th>
-                <th class="sortable-th" data-sort="ip" tabindex="0" role="button" aria-sort="none"><span data-i18n="thInstIp">IP Address</span> <span class="sort-icon"></span></th>
-                <th class="sortable-th" data-sort="version" tabindex="0" role="button" aria-sort="none"><span data-i18n="thInstVer">Version</span> <span class="sort-icon"></span></th>
+                <th class="sortable-th" data-sort="ip" tabindex="0" role="button" aria-sort="none"><span data-i18n="thInstIp">IP адрес</span> <span class="sort-icon"></span></th>
+                <th class="sortable-th" data-sort="version" tabindex="0" role="button" aria-sort="none"><span data-i18n="thInstVer">Версия</span> <span class="sort-icon"></span></th>
                 <th class="sortable-th" data-sort="group" tabindex="0" role="button" aria-sort="none"><span data-i18n="thInstGroup">Группа флота</span> <span class="sort-icon"></span></th>
-                <th class="sortable-th" data-sort="profile" tabindex="0" role="button" aria-sort="none"><span data-i18n="thInstProfile">Assigned Profile</span> <span class="sort-icon"></span></th>
-                <th class="sortable-th" data-sort="syncs" tabindex="0" role="button" aria-sort="none"><span data-i18n="thInstSyncs">Syncs</span> <span class="sort-icon"></span></th>
-                <th class="sortable-th" data-sort="status" tabindex="0" role="button" aria-sort="none" title="ONLINE: ответ &lt; 6 мин | STALE: 6–15 мин | OFFLINE: &gt; 15 мин (на расширениях с кастомным таймером статус переходит в ONLINE по их расписанию)" data-i18n-title="hintStatusThresholds"><span data-i18n="thInstStatus">Status</span> <span class="sort-icon"></span></th>
-                <th data-i18n="thInstAssign">Assign</th>
+                <th class="sortable-th" data-sort="profile" tabindex="0" role="button" aria-sort="none"><span data-i18n="thInstProfile">Назначенный профиль</span> <span class="sort-icon"></span></th>
+                <th class="sortable-th" data-sort="syncs" tabindex="0" role="button" aria-sort="none"><span data-i18n="thInstSyncs">Синхронизаций</span> <span class="sort-icon"></span></th>
+                <th class="sortable-th" data-sort="status" tabindex="0" role="button" aria-sort="none" title="ONLINE: ответ &lt; 6 мин | STALE: 6–15 мин | OFFLINE: &gt; 15 мин (на расширениях с кастомным таймером статус переходит в ONLINE по их расписанию)" data-i18n-title="hintStatusThresholds"><span data-i18n="thInstStatus">Статус</span> <span class="sort-icon"></span></th>
+                <th data-i18n="thInstAssign">Назначить профиль</th>
                 <th data-i18n="thInstProxy">Прокси-сервер</th>
                 <th data-i18n="thInstActions">Действия</th>
               </tr>
@@ -1506,9 +1490,7 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
           <div>
             <h2 style="margin-bottom: 4px;" data-i18n="titleGpoPackBanner">Комплексный пакет развертывания Active Directory GPO</h2>
-            <p style="font-size: 13px; color: var(--text-muted); margin: 0;" data-i18n="descGpoPackBanner">
-              Включает готовые .REG файлы (HKCU и HKLM) для всех 4 браузеров (Chrome, Edge, Яндекс, Opera), параметры реестра для GPMC и руководство администратора.
-            </p>
+            <p style="font-size: 13px; color: var(--text-muted); margin: 0;" data-i18n="descGpoPackBanner">Включает готовые .REG файлы (HKCU и HKLM) для всех 4 браузеров (Chrome, Edge, Яндекс, Opera) и руководство администратора.</p>
           </div>
           <div>
             <button onclick="downloadGpoPack()" class="btn" style="display: flex; align-items: center; gap: 8px; font-weight: 600;" data-i18n="btnDownloadGpoPack">
@@ -1520,32 +1502,32 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
 
       <div class="grid-2">
         <div class="card">
-          <h2 data-i18n="titleExtPackageInfo">Extension Identifiers & Package Info</h2>
+          <h2 data-i18n="titleExtPackageInfo">Идентификаторы расширения и сведения о пакете</h2>
           <div class="stat-row">
-            <span class="stat-label" data-i18n="lblCalcExtId">Calculated Extension ID</span>
+            <span class="stat-label" data-i18n="lblCalcExtId">Вычисленный Extension ID</span>
             <span class="stat-value" id="dispExtId" style="color: var(--primary);">Loading...</span>
           </div>
           <div class="stat-row">
-            <span class="stat-label" data-i18n="lblManifestVer">Manifest Version</span>
+            <span class="stat-label" data-i18n="lblManifestVer">Версия Manifest</span>
             <span class="stat-value" id="dispExtVer">—</span>
           </div>
           <div class="stat-row">
-            <span class="stat-label" data-i18n="lblRsaKey">RSA Private Key</span>
+            <span class="stat-label" data-i18n="lblRsaKey">Приватный RSA-ключ</span>
             <span class="stat-value" style="color: var(--success);">2048-bit RSA (extension/key.pem)</span>
           </div>
           <div class="stat-row">
-            <span class="stat-label" data-i18n="lblUpdateManifest">Auto-Update Manifest</span>
+            <span class="stat-label" data-i18n="lblUpdateManifest">Манифест автообновлений</span>
             <span class="stat-value"><a href="/updates/updates.xml" target="_blank" style="color: var(--primary);">/updates/updates.xml</a></span>
           </div>
           <div style="margin-top: 16px;">
-            <button onclick="downloadExtensionPackage('crx')" class="btn" style="font-size: 13px;" data-i18n="btnDownloadCrxPkg">Download .CRX Package</button>
-            <button onclick="downloadExtensionPackage('zip')" class="btn-secondary" style="font-size: 13px; margin-left: 8px;" data-i18n="btnDownloadZipPkg">Download .ZIP</button>
+            <button onclick="downloadExtensionPackage('crx')" class="btn" style="font-size: 13px;" data-i18n="btnDownloadCrxPkg">Скачать пакет .CRX</button>
+            <button onclick="downloadExtensionPackage('zip')" class="btn-secondary" style="font-size: 13px; margin-left: 8px;" data-i18n="btnDownloadZipPkg">Скачать .ZIP</button>
           </div>
         </div>
 
         <div class="card">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
-            <h2 style="margin: 0;" data-i18n="titleAdGpoSettings">Active Directory GPO Settings</h2>
+            <h2 style="margin: 0;" data-i18n="titleAdGpoSettings">Параметры Active Directory GPO</h2>
             <div style="display: flex; gap: 4px; background: var(--card-inner); padding: 3px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08);">
               <button id="scopeBtnUser" type="button" class="btn-secondary" style="padding: 3px 8px; font-size: 11px; font-weight: 600; border: none; background: var(--primary); color: #fff;" onclick="setGpoScope('user')">HKCU (Пользователь / RDS)</button>
               <button id="scopeBtnMachine" type="button" class="btn-secondary" style="padding: 3px 8px; font-size: 11px; font-weight: 600; border: none; opacity: 0.6;" onclick="setGpoScope('machine')">HKLM (Компьютер)</button>
@@ -1561,14 +1543,7 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
 
           <div style="background: rgba(43, 114, 226, 0.08); border-left: 3px solid var(--primary); padding: 10px 14px; border-radius: 6px; margin-bottom: 14px; font-size: 11px; line-height: 1.5;">
             <div style="font-weight: 700; margin-bottom: 6px; color: var(--text);" data-i18n="titleGpoInstructions">📋 Инструкция по развертыванию через GPO / реестр Windows:</div>
-            <div style="color: var(--text-muted); line-height: 1.6;" data-i18n="descGpoInstructions">
-              1. Создайте объект групповой политики (GPO), привязанный к OU с пользователями (HKCU) или компьютерами (HKLM).<br>
-              2. Задайте параметры реестра ниже (вручную в GPMC или импортом готового .REG файла):<br>
-              &nbsp;&nbsp;• <strong>1. ExtensionInstallForcelist</strong> — принудительная установка расширения по ID.<br>
-              &nbsp;&nbsp;• <strong>2. ExtensionSettings</strong> — источник корпоративных обновлений (update_url).<br>
-              &nbsp;&nbsp;• <strong>3. domainUser</strong> — передача логина %USERDOMAIN%\%USERNAME% (обязательно для привязки к AD).<br>
-              3. <strong>Требования безопасности:</strong> привязка к OU с ПК требует Loopback Processing в режиме Merge; во вкладке Delegation обязательно наличие 'Authenticated Users' на Чтение (MS16-072).
-            </div>
+            <div style="color: var(--text-muted); line-height: 1.6;" data-i18n="descGpoInstructions">1. Создайте объект групповой политики (GPO), привязанный к OU с пользователями (HKCU) или компьютерами (HKLM).<br>2. Задайте параметры реестра ниже (вручную в GPMC или импортом готового .REG файла):<br>&nbsp;&nbsp;• <strong>1. ExtensionInstallForcelist</strong> — принудительная установка расширения по ID.<br>&nbsp;&nbsp;• <strong>2. ExtensionSettings</strong> — источник корпоративных обновлений (update_url).<br>&nbsp;&nbsp;• <strong>3. domainUser</strong> — передача логина %USERDOMAIN%\\%USERNAME% (обязательно для привязки к AD).<br>3. <strong>Требования безопасности:</strong> привязка к OU с ПК требует Loopback Processing в режиме Merge; во вкладке Delegation обязательно наличие 'Authenticated Users' на Чтение (MS16-072).</div>
           </div>
 
           <div id="gpoYandexAlert" style="display: none; background: rgba(234, 179, 8, 0.12); border: 1px solid rgba(234, 179, 8, 0.4); padding: 8px 12px; border-radius: 6px; margin-bottom: 12px; font-size: 11px; color: #facc15; line-height: 1.4;">
@@ -1576,21 +1551,21 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
           </div>
 
           <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">
-            <span data-i18n="lblGpoActivePath">Ветка реестра (установка):</span>
+            <span data-i18n="lblGpoActivePath">Ветка реестра:</span>
             <code id="gpoActiveRegKey" style="color: var(--primary); font-size: 11px; word-break: break-all;">HKEY_CURRENT_USER\Software\Policies\Google\Chrome</code>
           </div>
 
-          <label for="gpoForcelist" data-i18n="lblGpoForcelist">1. ExtensionInstallAllowlist + Sources</label>
+          <label for="gpoForcelist" data-i18n="lblGpoForcelist">1. Запись ExtensionInstallForcelist</label>
           <div style="display: flex; gap: 6px; align-items: stretch; margin-bottom: 10px;">
             <pre id="gpoForcelist" style="flex: 1; margin: 0; white-space: pre-wrap; word-break: break-all;">Loading...</pre>
-            <button class="btn-secondary" style="font-size: 11px; padding: 0 10px;" onclick="copyGpoForcelist()" data-i18n="btnCopy">Copy</button>
+            <button class="btn-secondary" style="font-size: 11px; padding: 0 10px;" onclick="copyGpoForcelist()" data-i18n="btnCopy">Копировать</button>
           </div>
 
           <label for="gpoSettings" data-i18n="lblGpoSettings">2. ExtensionSettings (JSON)</label>
           <div style="display: flex; gap: 6px; align-items: stretch; margin-bottom: 14px;">
             <pre id="gpoSettings" style="flex: 1; max-height: 120px; margin: 0; white-space: pre-wrap; word-break: break-all;">Loading...</pre>
             <div style="display: flex; flex-direction: column; gap: 4px;">
-              <button class="btn-secondary" style="font-size: 11px; padding: 0 10px; flex: 1;" onclick="copyGpoSettings()" title="Копировать отформатированный JSON" data-i18n="btnCopy">Copy JSON</button>
+              <button class="btn-secondary" style="font-size: 11px; padding: 0 10px; flex: 1;" onclick="copyGpoSettings()" title="Копировать отформатированный JSON" data-i18n="btnCopy">Копировать</button>
               <button class="btn-secondary" style="font-size: 10px; padding: 0 8px; flex: 1;" onclick="copyGpoRegSz()" title="Копировать строку для вставки в GPMC REG_SZ">Copy REG_SZ</button>
             </div>
           </div>
@@ -1615,7 +1590,7 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
 
           <div>
             <button onclick="downloadRegFile()" class="btn-secondary" style="font-size: 12px;" data-i18n="btnDownloadReg">
-              <img src="/icons/download.png" class="icon-inline" alt="dl"> <span id="lblDownloadRegBtn">Скачать Windows .REG файл (HKCU)</span>
+              <img src="/icons/download.png" class="icon-inline" alt="dl"> <span id="lblDownloadRegBtn">Скачать файл реестра Windows (.REG)</span>
             </button>
           </div>
         </div>
@@ -1651,9 +1626,7 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
 
         <div style="background: rgba(16, 185, 129, 0.08); border-left: 3px solid #10b981; padding: 10px 14px; border-radius: 6px; margin-bottom: 14px; font-size: 11px; line-height: 1.5;">
           <strong data-i18n="titleZeroTrustAdBinding">Связка Active Directory с браузерным расширением:</strong><br>
-          <span style="color: var(--text-muted);" data-i18n="descZeroTrustAdPull">
-            Сервер проверяет членство пользователей в доменной группе по протоколу Zero-Trust. Чтобы расширение отправляло доменный логин сотрудника (<code>DOMAIN\\username</code>), на рабочих станциях через GPO должен быть задан параметр <code>domainUser = %USERDOMAIN%\\%USERNAME%</code> (настраивается в блоке GPO выше через параметры реестра GPMC или готовый .REG файл). Устройства с применённой политикой отображаются во «Флоте» с бейджем <span class="badge badge-ad-user">ДОМЕН\\пользователь</span>. Проверка доступа выполняется по Pull-модели: расширения сверяются с сервером по расписанию (по умолчанию каждые 5 минут, либо немедленно при перезапуске браузера), и доступ отзывается при очередном обращении к <code>/api/sync</code>.
-          </span>
+          <span style="color: var(--text-muted);" data-i18n="descZeroTrustAdPull">Сервер проверяет членство пользователей в доменной группе по протоколу Zero-Trust. Чтобы расширение отправляло доменный логин сотрудника (<code>DOMAIN\\username</code>), на рабочих станциях через GPO должен быть задан параметр <code>domainUser = %USERDOMAIN%\\%USERNAME%</code> (настраивается в блоке GPO выше через параметры реестра GPMC или готовый .REG файл). Устройства с применённой политикой отображаются во «Флоте» с бейджем <span class="badge badge-ad-user">ДОМЕН\\пользователь</span>. Проверка доступа выполняется по Pull-модели: расширения сверяются с сервером по расписанию (по умолчанию каждые 5 минут, либо немедленно при перезапуске браузера), и доступ отзывается при очередном обращении к <code>/api/sync</code>.</span>
         </div>
 
         <form id="adConfigForm" onsubmit="event.preventDefault(); saveAdConfigAction();">
@@ -1705,9 +1678,7 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
           </div>
 
           <div style="display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; align-items: center;">
-            <button type="submit" id="btnSaveAdConfig" class="btn" data-i18n="btnSaveAdConfig">
-              <img src="/icons/save.png" class="icon-inline" alt="save"> Сохранить настройки
-            </button>
+            <button type="submit" id="btnSaveAdConfig" class="btn" data-i18n="btnSaveAdConfig"><img src="/icons/save.png" class="icon-inline" alt="save"> Сохранить настройки AD</button>
             <button type="button" id="btnTestAdConnection" class="btn-secondary" onclick="testAdConnectionAction()" data-i18n="btnTestAdConnection">
               <img src="/icons/activity.png" class="icon-inline" alt="test"> Проверить подключение
             </button>
@@ -1723,28 +1694,26 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
     <div id="tab-logs" class="tab-pane" role="tabpanel" tabindex="0" aria-labelledby="tabBtnLogs">
       <div class="grid-2">
         <div class="card">
-          <h2 data-i18n="titleCredsTester">Interactive /creds Tester</h2>
-          <label for="testTokenInput" data-i18n="lblTestToken">X-Ext-Token Header Value</label>
+          <h2 data-i18n="titleCredsTester">Интерактивный тестер /creds</h2>
+          <label for="testTokenInput" data-i18n="lblTestToken">Значение заголовка X-Ext-Token</label>
           <input type="password" id="testTokenInput" value="" placeholder="paste token to test" autocomplete="off" />
           <div style="display: flex; gap: 8px; margin-bottom: 12px;">
-            <button onclick="testCredsEndpoint()" data-i18n="btnSendCreds">Send GET /creds</button>
-            <button class="btn-secondary" onclick="document.getElementById('testTokenInput').value = 'wrong-token'; testCredsEndpoint();" data-i18n="btnTestInvalidToken">Test Invalid Token</button>
+            <button onclick="testCredsEndpoint()" data-i18n="btnSendCreds">Отправить GET /creds</button>
+            <button class="btn-secondary" onclick="document.getElementById('testTokenInput').value = 'wrong-token'; testCredsEndpoint();" data-i18n="btnTestInvalidToken">Проверить неверный токен</button>
           </div>
           <pre id="testCredsOutput" style="min-height: 100px;">// Click to test /creds</pre>
         </div>
 
         <div class="card">
-          <h2 data-i18n="titleSyncTester">Interactive /api/sync Tester</h2>
-          <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 10px;" data-i18n="subSyncTester">
-            Simulate a Chrome extension heartbeat sync:
-          </p>
-          <button onclick="testSyncEndpoint()" data-i18n="btnSendSync">Send POST /api/sync</button>
+          <h2 data-i18n="titleSyncTester">Интерактивный тестер /api/sync</h2>
+          <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 10px;" data-i18n="subSyncTester">Симуляция отправки пульса синхронизации расширения:</p>
+          <button onclick="testSyncEndpoint()" data-i18n="btnSendSync">Отправить POST /api/sync</button>
           <pre id="testSyncOutput" style="min-height: 100px; margin-top: 12px;">// Click to test sync</pre>
         </div>
       </div>
 
       <div class="card">
-        <h2 data-i18n="titleAuditLogs">Access & Security Audit Logs</h2>
+        <h2 data-i18n="titleAuditLogs">Журнал аудита доступа и безопасности</h2>
         <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 12px; display: flex; gap: 10px; flex-wrap: wrap;" data-i18n="hintAuditEventsLegend">
           <span><span class="badge badge-online">SERVED</span> Выдача PAC/кредов</span>
           <span><span class="badge badge-online">SYNCED</span> Heartbeat / синхронизация</span>
@@ -1756,16 +1725,16 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
           <table>
             <thead>
               <tr>
-                <th data-i18n="thLogTime">Timestamp</th>
-                <th data-i18n="thLogIp">IP Address</th>
-                <th data-i18n="thLogEndpoint">Endpoint</th>
-                <th data-i18n="thLogStatus">Status</th>
-                <th data-i18n="thLogResult">Result</th>
-                <th data-i18n="thLogDetails">Details</th>
+                <th data-i18n="thLogTime">Время</th>
+                <th data-i18n="thLogIp">IP адрес</th>
+                <th data-i18n="thLogEndpoint">Эндпоинт</th>
+                <th data-i18n="thLogStatus">Статус</th>
+                <th data-i18n="thLogResult">Результат</th>
+                <th data-i18n="thLogDetails">Детали</th>
               </tr>
             </thead>
             <tbody id="auditTableBody">
-              <tr><td colspan="6" style="text-align: center; color: var(--text-muted);" data-i18n="txtLoadingLogs">Loading logs...</td></tr>
+              <tr><td colspan="6" style="text-align: center; color: var(--text-muted);" data-i18n="txtLoadingLogs">Загрузка журнала...</td></tr>
             </tbody>
           </table>
         </div>
@@ -1778,9 +1747,7 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
           <div>
             <h2 style="margin-bottom: 4px;" data-i18n="titleReleasesBanner">Управление релизами и моментальный откат версий</h2>
-            <p style="font-size: 13px; color: var(--text-muted); margin: 0;" data-i18n="descReleasesBanner">
-              Архив всех собранных версий браузерных расширений (.crx) и десктоп-клиентов (.zip). Позволяет в один клик переключить активную версию для отката в случае проблемного обновления.
-            </p>
+            <p style="font-size: 13px; color: var(--text-muted); margin: 0;" data-i18n="descReleasesBanner">Версионированный архив расширений (.crx) и десктоп-клиентов (.zip). Мгновенный откат в случае сбоев.</p>
           </div>
           <div>
             <button onclick="loadReleases()" class="btn btn-secondary" style="display: flex; align-items: center; gap: 8px; font-weight: 600;" data-i18n="btnRefreshReleases">
@@ -1916,8 +1883,8 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
   <!-- Modal: Add Proxy from 3x-ui by Tag -->
   <div id="modalAdd3xui" class="modal-backdrop-theme">
     <div class="modal-card-theme" style="max-width: 500px; width: 90%; padding: 24px;">
-      <h2 style="margin: 0 0 12px 0; font-size: 17px;" data-i18n="titleAdd3xui">Add Proxy from 3x-ui by Inbound Tag</h2>
-      <p style="color: var(--text-muted); font-size: 12px; margin: 0 0 16px 0;" data-i18n="subAdd3xui">Enter inbound tag configured in your 3x-ui panel to fetch and link credentials.</p>
+      <h2 style="margin: 0 0 12px 0; font-size: 17px;" data-i18n="titleAdd3xui">Добавить прокси из 3x-ui по тегу</h2>
+      <p style="color: var(--text-muted); font-size: 12px; margin: 0 0 16px 0;" data-i18n="subAdd3xui">Введите тег входящего подключения из панели 3x-ui для загрузки и привязки реквизитов.</p>
 
       <div style="margin-bottom: 12px;">
         <label for="add3xuiPanelSelect" style="text-transform: uppercase; font-size: 10.5px; color: var(--text-muted);">Панель 3x-ui / Source Panel</label>
@@ -1926,26 +1893,26 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
         </select>
       </div>
 
-      <label for="add3xuiTag" style="text-transform: uppercase; font-size: 10.5px; color: var(--text-muted);" data-i18n="lblAdd3xuiTag">Inbound Tag</label>
+      <label for="add3xuiTag" style="text-transform: uppercase; font-size: 10.5px; color: var(--text-muted);" data-i18n="lblAdd3xuiTag">Тег входящего (Tag)</label>
       <div style="display: flex; gap: 8px; margin-bottom: 12px;">
         <input type="text" id="add3xuiTag" placeholder="corp-socks" data-i18n-ph="phAdd3xuiTag" style="flex: 1; margin-bottom: 0;" />
-        <button type="button" id="btnAdd3xuiFetch" onclick="lookup3xuiInbound()" class="btn-secondary" style="font-size: 12px; white-space: nowrap;" data-i18n="btnFetchInbound">Fetch Info</button>
+        <button type="button" id="btnAdd3xuiFetch" onclick="lookup3xuiInbound()" class="btn-secondary" style="font-size: 12px; white-space: nowrap;" data-i18n="btnFetchInbound">Запросить данные</button>
       </div>
 
       <!-- Inbound preview box -->
       <div id="add3xuiPreview" style="background: var(--card-inner); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; margin-bottom: 14px; font-size: 12px; color: var(--text-muted);">
-        <span data-i18n="txtInboundPreviewPlaceholder">Click "Fetch Info" to preview inbound parameters before adding.</span>
+        <span data-i18n="txtInboundPreviewPlaceholder">Нажмите "Запросить данные", чтобы проверить параметры входящего подключения.</span>
       </div>
 
-      <label for="add3xuiName" style="text-transform: uppercase; font-size: 10.5px; color: var(--text-muted);" data-i18n="lblAdd3xuiName">Friendly Name (optional)</label>
+      <label for="add3xuiName" style="text-transform: uppercase; font-size: 10.5px; color: var(--text-muted);" data-i18n="lblAdd3xuiName">Название узла (опционально)</label>
       <input type="text" id="add3xuiName" placeholder="Production SOCKS5 Node" data-i18n-ph="phAdd3xuiName" style="width: 100%; box-sizing: border-box; margin-bottom: 12px;" />
 
-      <label for="add3xuiHost" style="text-transform: uppercase; font-size: 10.5px; color: var(--text-muted);" data-i18n="lblAdd3xuiHost">Host Override (optional)</label>
+      <label for="add3xuiHost" style="text-transform: uppercase; font-size: 10.5px; color: var(--text-muted);" data-i18n="lblAdd3xuiHost">Хост (опционально)</label>
       <input type="text" id="add3xuiHost" placeholder="10.0.0.1 or proxy.corp.local" data-i18n-ph="phAdd3xuiHost" style="width: 100%; box-sizing: border-box; margin-bottom: 14px;" />
 
       <label for="add3xuiIsActive" style="display: flex; align-items: center; gap: 8px; font-size: 12px; text-transform: none; font-weight: normal; cursor: pointer; margin-bottom: 16px;">
         <input type="checkbox" id="add3xuiIsActive" checked style="width: auto; margin-bottom: 0;" />
-        <span data-i18n="lblMakeActive">Make this proxy active immediately</span>
+        <span data-i18n="lblMakeActive">Сделать активным сразу после добавления</span>
       </label>
 
       <div id="add3xuiError" style="display: none; color: var(--danger); font-size: 12px; margin-bottom: 12px;"></div>
@@ -1956,8 +1923,8 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
       </p>
 
       <div style="display: flex; gap: 8px;">
-        <button type="button" id="btnAdd3xuiSubmit" onclick="submitAdd3xuiProxy()" style="flex: 1;" data-i18n="btnAdd3xuiSubmit">Add 3x-ui Proxy</button>
-        <button type="button" onclick="closeAdd3xuiModal()" class="btn-secondary" style="flex: 1;" data-i18n="btnCancel">Cancel</button>
+        <button type="button" id="btnAdd3xuiSubmit" onclick="submitAdd3xuiProxy()" style="flex: 1;" data-i18n="btnAdd3xuiSubmit">Добавить прокси 3x-ui</button>
+        <button type="button" onclick="closeAdd3xuiModal()" class="btn-secondary" style="flex: 1;" data-i18n="btnCancel">Отмена</button>
       </div>
     </div>
   </div>
@@ -2014,23 +1981,23 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
   <div id="modalProxyForm" class="modal-backdrop-theme">
     <div class="modal-card-theme" style="max-width: 480px; width: 90%; padding: 24px;">
       <form id="proxyForm" onsubmit="submitProxyForm(); return false;">
-      <h2 id="proxyFormTitle" style="margin: 0 0 12px 0; font-size: 17px;" data-i18n="titleAddManualProxy">Add Manual Proxy Node</h2>
+      <h2 id="proxyFormTitle" style="margin: 0 0 12px 0; font-size: 17px;" data-i18n="titleAddManualProxy">Добавить прокси вручную</h2>
       <input type="hidden" id="proxyFormId" value="" />
 
       <div class="grid-form-2col" style="margin-bottom: 10px;">
         <div>
-          <label for="proxyFormTag" style="text-transform: uppercase; font-size: 10.5px; color: var(--text-muted);" data-i18n="lblProxyTag">Tag</label>
+          <label for="proxyFormTag" style="text-transform: uppercase; font-size: 10.5px; color: var(--text-muted);" data-i18n="lblProxyTag">Тег</label>
           <input type="text" id="proxyFormTag" placeholder="manual-us-1" data-i18n-ph="phProxyTag" style="width: 100%; box-sizing: border-box; margin-bottom: 0;" />
         </div>
         <div>
-          <label for="proxyFormName" style="text-transform: uppercase; font-size: 10.5px; color: var(--text-muted);" data-i18n="lblProxyName">Friendly Name</label>
+          <label for="proxyFormName" style="text-transform: uppercase; font-size: 10.5px; color: var(--text-muted);" data-i18n="lblProxyName">Понятное имя</label>
           <input type="text" id="proxyFormName" placeholder="Backup US Gateway" data-i18n-ph="phProxyName" style="width: 100%; box-sizing: border-box; margin-bottom: 0;" />
         </div>
       </div>
 
       <div class="grid-form-1-2-1" style="margin-bottom: 10px;">
         <div>
-          <label for="proxyFormProtocol" style="text-transform: uppercase; font-size: 10.5px; color: var(--text-muted);" data-i18n="lblProxyProtocol">Protocol</label>
+          <label for="proxyFormProtocol" style="text-transform: uppercase; font-size: 10.5px; color: var(--text-muted);" data-i18n="lblProxyProtocol">Протокол</label>
           <select id="proxyFormProtocol" style="width: 100%; box-sizing: border-box; margin-bottom: 0;">
             <option value="http">HTTP</option>
             <option value="socks5">SOCKS5</option>
@@ -2038,22 +2005,22 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
           </select>
         </div>
         <div>
-          <label for="proxyFormHost" style="text-transform: uppercase; font-size: 10.5px; color: var(--text-muted);" data-i18n="lblProxyHost">Host / IP</label>
+          <label for="proxyFormHost" style="text-transform: uppercase; font-size: 10.5px; color: var(--text-muted);" data-i18n="lblProxyHost">Хост / IP</label>
           <input type="text" id="proxyFormHost" placeholder="192.168.1.100" data-i18n-ph="phProxyHost" style="width: 100%; box-sizing: border-box; margin-bottom: 0;" />
         </div>
         <div>
-          <label for="proxyFormPort" style="text-transform: uppercase; font-size: 10.5px; color: var(--text-muted);" data-i18n="lblProxyPort">Port</label>
+          <label for="proxyFormPort" style="text-transform: uppercase; font-size: 10.5px; color: var(--text-muted);" data-i18n="lblProxyPort">Порт</label>
           <input type="number" id="proxyFormPort" placeholder="10809" data-i18n-ph="phProxyPort" min="1" max="65535" style="width: 100%; box-sizing: border-box; margin-bottom: 0;" />
         </div>
       </div>
 
       <div class="grid-form-2col" style="margin-bottom: 12px;">
         <div>
-          <label for="proxyFormUser" style="text-transform: uppercase; font-size: 10.5px; color: var(--text-muted);" data-i18n="lblProxyUser">Username</label>
+          <label for="proxyFormUser" style="text-transform: uppercase; font-size: 10.5px; color: var(--text-muted);" data-i18n="lblProxyUser">Логин</label>
           <input type="text" id="proxyFormUser" placeholder="proxyuser" data-i18n-ph="phProxyUser" style="width: 100%; box-sizing: border-box; margin-bottom: 0;" />
         </div>
         <div>
-          <label for="proxyFormPass" style="text-transform: uppercase; font-size: 10.5px; color: var(--text-muted);" data-i18n="lblProxyPass">Password</label>
+          <label for="proxyFormPass" style="text-transform: uppercase; font-size: 10.5px; color: var(--text-muted);" data-i18n="lblProxyPass">Пароль</label>
           <input type="password" id="proxyFormPass" placeholder="••••••••" style="width: 100%; box-sizing: border-box; margin-bottom: 0;" />
         </div>
       </div>
@@ -2065,14 +2032,14 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
 
       <label for="proxyFormIsActive" style="display: flex; align-items: center; gap: 8px; font-size: 12px; text-transform: none; font-weight: normal; cursor: pointer; margin-bottom: 16px;">
         <input type="checkbox" id="proxyFormIsActive" checked style="width: auto; margin-bottom: 0;" />
-        <span data-i18n="lblMakeActive">Make this proxy active immediately</span>
+        <span data-i18n="lblMakeActive">Сделать активным сразу после добавления</span>
       </label>
 
       <div id="proxyFormError" style="display: none; color: #ef4444; font-size: 12px; margin-bottom: 12px;"></div>
 
       <div style="display: flex; gap: 8px;">
-        <button type="button" id="btnProxyFormSubmit" onclick="submitProxyForm()" style="flex: 1;" data-i18n="btnSaveProxy">Save Proxy</button>
-        <button type="button" id="btnProxyFormCancel" onclick="closeProxyFormModal()" class="btn-secondary" style="flex: 1;" data-i18n="btnCancel">Cancel</button>
+        <button type="button" id="btnProxyFormSubmit" onclick="submitProxyForm()" style="flex: 1;" data-i18n="btnSaveProxy">Сохранить прокси</button>
+        <button type="button" id="btnProxyFormCancel" onclick="closeProxyFormModal()" class="btn-secondary" style="flex: 1;" data-i18n="btnCancel">Отмена</button>
       </div>
       </form>
     </div>
@@ -2081,33 +2048,33 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
   <!-- Modal: Edit Routing Profile Rule -->
   <div id="modalEditRule" class="modal-backdrop-theme" style="display: none;">
     <div class="modal-card-theme" style="max-width: 500px; width: 90%; padding: 24px;">
-      <h2 id="modalEditRuleTitle" style="margin: 0 0 12px 0; font-size: 17px;" data-i18n="titleEditRule">Edit Routing Rule</h2>
+      <h2 id="modalEditRuleTitle" style="margin: 0 0 12px 0; font-size: 17px;" data-i18n="titleEditRule">Редактировать правило маршрутизации</h2>
       <input type="hidden" id="editRuleIndex" value="" />
 
       <div style="margin-bottom: 12px;">
-        <label for="editRuleName" style="text-transform: uppercase; font-size: 10.5px; color: var(--text-muted);" data-i18n="lblRuleName">Rule Name</label>
+        <label for="editRuleName" style="text-transform: uppercase; font-size: 10.5px; color: var(--text-muted);" data-i18n="lblRuleName">Название правила</label>
         <input type="text" id="editRuleName" placeholder="My Custom Rule" data-i18n-ph="phRuleName" style="width: 100%; box-sizing: border-box; margin-bottom: 0;" />
       </div>
 
       <div style="margin-bottom: 12px;">
-        <label for="editRulePattern" style="text-transform: uppercase; font-size: 10.5px; color: var(--text-muted);" data-i18n="lblRulePattern">Pattern (comma separated domains or CIDRs)</label>
+        <label for="editRulePattern" style="text-transform: uppercase; font-size: 10.5px; color: var(--text-muted);" data-i18n="lblRulePattern">Шаблон (домены через запятую или CIDR подсети)</label>
         <input type="text" id="editRulePattern" placeholder="*.example.com, target-domain.org, 10.50.0.0/16" data-i18n-ph="phRulePattern" style="width: 100%; box-sizing: border-box; margin-bottom: 0;" />
       </div>
 
       <div style="margin-bottom: 16px;">
-        <label for="editRuleAction" style="text-transform: uppercase; font-size: 10.5px; color: var(--text-muted);" data-i18n="lblRuleAction">Action</label>
+        <label for="editRuleAction" style="text-transform: uppercase; font-size: 10.5px; color: var(--text-muted);" data-i18n="lblRuleAction">Действие</label>
         <select id="editRuleAction" style="width: 100%; box-sizing: border-box; margin-bottom: 0;">
           <option value="proxy" data-i18n="optActionProxy">PROXY</option>
           <option value="direct" data-i18n="optActionDirect">DIRECT</option>
-          <option value="block" data-i18n="optActionBlock">BLOCK (Sinkhole)</option>
+          <option value="block" data-i18n="optActionBlock">BLOCK (Блокировать)</option>
         </select>
       </div>
 
       <div id="editRuleError" style="display: none; color: var(--danger); font-size: 12px; margin-bottom: 12px;"></div>
 
       <div style="display: flex; gap: 8px;">
-        <button type="button" id="btnSaveEditedRule" onclick="saveEditedRule()" style="flex: 1;" data-i18n="btnSave">Save</button>
-        <button type="button" id="btnCancelEditRule" onclick="closeEditRuleModal()" class="btn-secondary" style="flex: 1;" data-i18n="btnCancel">Cancel</button>
+        <button type="button" id="btnSaveEditedRule" onclick="saveEditedRule()" style="flex: 1;" data-i18n="btnSave">Сохранить</button>
+        <button type="button" id="btnCancelEditRule" onclick="closeEditRuleModal()" class="btn-secondary" style="flex: 1;" data-i18n="btnCancel">Отмена</button>
       </div>
     </div>
   </div>
@@ -2277,7 +2244,7 @@ export function renderDashboardHtml(options: DashboardViewOptions = {}): string 
       <p id="compilerWarningModalText" style="font-size: 13px; line-height: 1.5; color: var(--text-color); margin: 16px 0;">
       </p>
       <div style="display: flex; justify-content: flex-end; gap: 10px;">
-        <button type="button" class="btn" onclick="closeCompilerWarningModal()" data-i18n="btnCloseModal">Понятно</button>
+        <button type="button" class="btn" onclick="closeCompilerWarningModal()" data-i18n="btnCloseModal">Закрыть</button>
       </div>
     </div>
   </div>

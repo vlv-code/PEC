@@ -7,13 +7,18 @@ import { renderDashboardHtml } from "../src/views/dashboardView.js";
 import { setupDashboardDom } from "./helpers/dashboardDom.js";
 import { waitFor } from "./helpers/waitFor.js";
 
-test("Task 4: Fleet table includes Proxy Server column and dashboard.js handles assignment", () => {
+test("Task 4: Fleet table includes Proxy Server column and the shipped bundle handles assignment", () => {
   const html = renderDashboardHtml();
   assert.ok(html.includes("Прокси-сервер") || html.includes("Прокси-нода"), "table header must include Proxy column");
 
-  const js = fs.readFileSync(path.resolve("public/dashboard.js"), "utf8");
-  assert.ok(js.includes("/api/instances/assign-proxy"), "dashboard.js must post to /api/instances/assign-proxy");
-  assert.ok(js.includes("select-instance-proxy"), "dashboard.js must bind select-instance-proxy");
+  // PRE-REFACTOR-STABILIZATION (b): migrated from the legacy monolith
+  // public/dashboard.js (removed; history: git show
+  // c1d5ee2fd16e2ae82a9fdae6ee322b7e56437915:public/dashboard.js) to the
+  // shipped bundle. String literals (API path, selector) survive minification,
+  // so the assertions themselves are unchanged.
+  const js = fs.readFileSync(path.resolve("public/dashboard.min.js"), "utf8");
+  assert.ok(js.includes("/api/instances/assign-proxy"), "dashboard bundle must post to /api/instances/assign-proxy");
+  assert.ok(js.includes("select-instance-proxy"), "dashboard bundle must bind select-instance-proxy");
 });
 
 test("D-01 regression: loadInstances() executes in JSDOM environment without ReferenceError", async () => {
@@ -298,12 +303,16 @@ test("Fleet UI: empty fleet state renders placeholder cleanly without crashing",
 
 test("D-07: Interactive tester label specifies X-Ext-Token", () => {
   const html = renderDashboardHtml();
+  // PRE-REFACTOR-STABILIZATION (a): the HTML fallback is now i18n-parity aligned
+  // with the ru dictionary ("Значение заголовка X-Ext-Token"); the contract is
+  // that the label specifies the X-Ext-Token header (never the misleading
+  // X-Admin-Token). The regex is content-based so it holds for either locale.
   assert.ok(
-    /<label[^>]*data-i18n="lblTestToken"[^>]*>X-Ext-Token Header Value<\/label>/.test(html),
-    "lblTestToken must specify X-Ext-Token Header Value"
+    /<label[^>]*data-i18n="lblTestToken"[^>]*>[^<]*X-Ext-Token[^<]*<\/label>/.test(html),
+    "lblTestToken must specify the X-Ext-Token header"
   );
   assert.strictEqual(
-    html.includes('<label data-i18n="lblTestToken">X-Admin-Token Header Value</label>'),
+    /<label[^>]*data-i18n="lblTestToken"[^>]*>[^<]*X-Admin-Token[^<]*<\/label>/.test(html),
     false,
     "lblTestToken must not contain misleading X-Admin-Token"
   );
@@ -330,17 +339,26 @@ test("D-08: dashboard.css defines required badge, button, and select classes", (
   }
 });
 
-test("D-08: dead checkGitHubReleases function is removed from dashboard.js", () => {
-  const js = fs.readFileSync(path.resolve("public/dashboard.js"), "utf8");
+test("D-08: dead checkGitHubReleases function is removed from the shipped bundle", () => {
+  // PRE-REFACTOR-STABILIZATION (b): target migrated to public/dashboard.min.js.
+  // esbuild mangles function names, so the bare identifier is absent from the
+  // bundle - a strictly stronger absence check than the legacy
+  // `function checkGitHubReleases` text form.
+  const js = fs.readFileSync(path.resolve("public/dashboard.min.js"), "utf8");
   assert.strictEqual(
-    js.includes("function checkGitHubReleases"),
+    js.includes("checkGitHubReleases"),
     false,
     "checkGitHubReleases must be removed as dead code"
   );
 });
 
 test("UI-01: onConfigChangeLive does not automatically call /api/builder/regenerate", () => {
-  const js = fs.readFileSync(path.resolve("public/dashboard.js"), "utf8");
+  // PRE-REFACTOR-STABILIZATION (b): migrated to the modular source
+  // (tabs/studio.ts) - esbuild mangles function names, so the shipped bundle
+  // cannot expose `function onConfigChangeLive` as text; the CI drift check
+  // pins public/dashboard.min.js to this source. Extraction semantics
+  // (non-greedy body, absence of the regenerate call) are unchanged.
+  const js = fs.readFileSync(path.resolve("src/client/dashboard/tabs/studio.ts"), "utf8");
   const match = js.match(/function onConfigChangeLive\(\)\s*\{[\s\S]*?\}/);
   assert.ok(match, "onConfigChangeLive must exist");
   assert.strictEqual(

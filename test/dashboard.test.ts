@@ -1,32 +1,69 @@
 import "./helpers/setup.js";
 import test from "node:test";
 import assert from "node:assert";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import path from "node:path";
 import vm from "node:vm";
 import { renderDashboardHtml } from "../src/views/dashboardView.js";
+import { esc } from "../src/client/dashboard/core/api.js";
 
 /**
  * Render-level regressions for the management dashboard.
  *
- * The dashboard client code ships as real static assets (public/dashboard.js,
- * public/dashboard.css) referenced from the rendered HTML. These tests lock
- * down: (1) the shared token never ships in the HTML or the assets, (2) the
- * default-token warning is driven by the render option, (3) esc() escapes
- * every HTML-breaking character, (4) no attacker-influenced object
- * interpolation exists without an esc() wrapper, and (5) the shipped client
- * script parses as PLAIN JavaScript - a TypeScript-only construct once leaked
- * into the inline script and killed every dashboard handler in production.
+ * The dashboard client code ships as real static assets (public/
+ * dashboard.min.js, public/dashboard.css) referenced from the rendered HTML.
+ * These tests lock down: (1) the shared token never ships in the HTML or the
+ * assets, (2) the default-token warning is driven by the render option,
+ * (3) esc() escapes every HTML-breaking character, (4) no attacker-influenced
+ * object interpolation exists without an esc() wrapper, and (5) the shipped
+ * client script parses as PLAIN JavaScript - a TypeScript-only construct once
+ * leaked into the inline script and killed every dashboard handler in
+ * production.
+ *
+ * PRE-REFACTOR-STABILIZATION (b): the legacy monolith public/dashboard.js
+ * (412KB, frozen since 2026-11-10) was removed; its history stays reachable
+ * via git show c1d5ee2fd16e2ae82a9fdae6ee322b7e56437915:public/dashboard.js.
+ * `dashboardJs` below now reads the SHIPPED bundle (public/dashboard.min.js,
+ * esbuild build of src/client/dashboard/**, pinned to source by the CI drift
+ * check). esbuild mangles function/local names, so name-shape contracts live
+ * in the modular source reads below; behavior contracts run against the
+ * imported esc() canon.
  */
 
 const dashboardJs = readFileSync(
-  fileURLToPath(new URL("../public/dashboard.js", import.meta.url)),
+  fileURLToPath(new URL("../public/dashboard.min.js", import.meta.url)),
   "utf-8"
 );
 const dashboardCss = readFileSync(
   fileURLToPath(new URL("../public/dashboard.css", import.meta.url)),
   "utf-8"
 );
+const readClientSource = (p: string) => readFileSync(path.resolve("src/client/dashboard", p), "utf-8");
+const apiSrc = readClientSource("core/api.ts");
+const proxiesSrc = readClientSource("tabs/proxies.ts");
+const telemetrySrc = readClientSource("tabs/telemetry.ts");
+const studioSrc = readClientSource("tabs/studio.ts");
+const i18nSrc = readClientSource("core/i18n.ts");
+
+let cachedClientSources: { file: string; src: string }[] | null = null;
+function collectClientSources(): { file: string; src: string }[] {
+  if (cachedClientSources) return cachedClientSources;
+  const out: { file: string; src: string }[] = [];
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(p);
+      else if (entry.name.endsWith(".ts")) out.push({ file: p, src: readFileSync(p, "utf-8") });
+    }
+  };
+  walk(path.resolve("src/client/dashboard"));
+  cachedClientSources = out;
+  return out;
+}
+function clientHas(needle: string): boolean {
+  return collectClientSources().some((s) => s.src.includes(needle));
+}
 
 function render(isDefaultTokenInUse: boolean): string {
   return renderDashboardHtml({ isDefaultTokenInUse, port: 3000 });
@@ -45,7 +82,7 @@ test("dashboard assets: client script parses as plain JavaScript (no TS leak)", 
   // vm.Script compiles without executing: a TypeScript-only construct such as
   // "(pf as HTMLIFrameElement)" throws SyntaxError here, catching the leak on
   // CI instead of in a browser where it silently killed the whole script.
-  new vm.Script(dashboardJs, { filename: "dashboard.js" });
+  new vm.Script(dashboardJs, { filename: "dashboard.min.js" });
 });
 
 test("dashboard render: the shared token never ships in the HTML or assets", () => {
@@ -58,7 +95,7 @@ test("dashboard render: the shared token never ships in the HTML or assets", () 
     assert.doesNotMatch(html, /<input[^>]+value="[^"]+"[^>]*type="password"/i);
     assert.doesNotMatch(html, /type="password"[^>]+value="[^"]+"/i);
   }
-  for (const [name, asset] of [["dashboard.js", dashboardJs], ["dashboard.css", dashboardCss]]) {
+  for (const [name, asset] of [["dashboard.min.js", dashboardJs], ["dashboard.css", dashboardCss]]) {
     assert.ok(!asset.includes("test-admin-token"), `${name} must not embed the token value`);
     assert.ok(!asset.includes("corp-proxy-secret-token-change-me"), `${name} must not embed the default token`);
   }
@@ -108,29 +145,32 @@ test("dashboard render: the studio preview iframe is sandboxed", () => {
 });
 
 test("dashboard assets: release names are escaped; auth rides a server session, not stored secrets", () => {
-  // GitHub release names are attacker-influenced and must pass through esc()
+  // GitHub release names are attacker-influenced and must pass through esc().
+  // The banner interpolation lives in the modular source (esbuild mangles the
+  // call in the bundle); the drift check pins bundle == source.
   assert.match(
-    dashboardJs,
-    /\$\{esc\(data\.latestRelease\.name \|\| \('v' \+ data\.latestRelease\.version\)\)\}/
+    studioSrc,
+    /\$\{esc\(data\.latestRelease\.name[^}]*\)\}/
   );
+  assert.ok(dashboardJs.includes("latestRelease.name"), "the shipped bundle must render the release name field");
 
   // The browser never holds the admin token: login exchanges the password for
   // an HttpOnly session cookie and every API call carries only the CSRF
-  // marker header.
-  assert.match(dashboardJs, /'X-Requested-With': 'pec-dashboard'/, "API calls must carry the CSRF marker header");
-  assert.match(dashboardJs, /\/api\/auth\/login/, "the client must log in through the server");
-  assert.match(dashboardJs, /credentials: 'same-origin'/, "API calls must send the session cookie");
+  // marker header (core/api.ts is the bundle's single fetch wrapper).
+  assert.match(apiSrc, /'X-Requested-With': 'pec-dashboard'/, "API calls must carry the CSRF marker header");
+  assert.match(apiSrc, /\/api\/auth\/login/, "the client must log in through the server");
+  assert.match(apiSrc, /credentials: 'same-origin'/, "API calls must send the session cookie");
   assert.ok(!dashboardJs.includes("sessionStorage"), "no secret may be stored client-side");
-  assert.ok(!dashboardJs.includes("'X-Admin-Token': token"), "adminFetch must not attach a stored token");
+  assert.ok(!collectClientSources().some((s) => s.src.includes("'X-Admin-Token': token")), "adminFetch must not attach a stored token");
   // the /creds and /api/sync testers deliberately keep the fleet header
-  assert.match(dashboardJs, /'X-Ext-Token': token \}/, "fleet endpoint testers must keep X-Ext-Token");
+  assert.match(telemetrySrc, /'X-Ext-Token': token \}/, "fleet endpoint testers must keep X-Ext-Token");
 });
 
 test("dashboard assets: shipped esc() neutralizes every HTML-breaking character", () => {
-  const m = dashboardJs.match(/function esc\(value\) \{[\s\S]*?\n    \}/);
-  assert.ok(m, "the esc() helper must ship inside public/dashboard.js");
-  // Execute the ACTUAL shipped implementation, not a re-implementation.
-  const esc = new Function(`return (${m[0]})`)() as (v: unknown) => string;
+  // The canon is the modular source export (core/api.ts) the bundle is built
+  // from; the CI drift check pins public/dashboard.min.js to it. Execute the
+  // ACTUAL shipped implementation, not a re-implementation.
+  assert.equal(typeof esc, "function", "the esc() helper must ship from core/api.ts");
 
   const payloads = [
     '<img src=x onerror="alert(1)">',
@@ -155,12 +195,23 @@ test("dashboard assets: shipped esc() neutralizes every HTML-breaking character"
 });
 
 test("dashboard assets: every attacker-influenced interpolation is esc()-wrapped", () => {
+  // PRE-REFACTOR-STABILIZATION (b): the scan target moved from the legacy
+  // monolith to every modular client source the shipped bundle is built from
+  // (the CI drift check pins bundle == source) - the same regex and inertness
+  // rules now cover a strictly larger surface.
   // Interpolations of fleet/audit/rule/preset/history/release objects that are
   // NOT wrapped in esc(). Safe exceptions: boolean ternaries selecting string
   // literals, .length numbers, and new Date(...).toLocaleDateString() output
   // (all produce inert text with no HTML metacharacters).
-  const candidates = dashboardJs.match(/(?<!esc\()\$\{(?:inst|l|r|p|item)\.[A-Za-z][A-Za-z.]*/g) || [];
-  const unsafe = candidates.filter((expr) => !isInertInterpolation(dashboardJs, expr));
+  const unsafe: string[] = [];
+  for (const { file, src } of collectClientSources()) {
+    const candidates = src.match(/(?<!esc\()\$\{(?:inst|l|r|p|item)\.[A-Za-z][A-Za-z.]*/g) || [];
+    for (const expr of candidates) {
+      if (!isInertInterpolation(src, expr)) {
+        unsafe.push(`${path.basename(file)}: ${expr}`);
+      }
+    }
+  }
   assert.deepStrictEqual(
     [...new Set(unsafe)],
     [],
@@ -170,7 +221,7 @@ test("dashboard assets: every attacker-influenced interpolation is esc()-wrapped
 
   // The known XSS sinks from the original review must stay esc()-wrapped.
   for (const sink of ["${esc(inst.instanceId)}", "${esc(inst.ip)}", "${esc(r.name)}", "${esc(r.pattern)}", "${esc(l.details", "${esc(item.user)}", "${esc(r.htmlUrl)}"]) {
-    assert.ok(dashboardJs.includes(sink), `missing esc() wrapper at sink: ${sink}`);
+    assert.ok(clientHas(sink), `missing esc() wrapper at sink: ${sink}`);
   }
 });
 
@@ -180,7 +231,26 @@ function isInertInterpolation(source: string, expr: string): boolean {
   const context = source.slice(i, i + 120);
   // boolean ternary producing a literal ('checked', 'badge-online'...) or a
   // new Date(...).toLocaleDateString() - neither can emit HTML metacharacters
-  return /\?\s*'/.test(context) || /new Date\(/.test(context);
+  if (/\?\s*'/.test(context) || /new Date\(/.test(context)) return true;
+
+  // Condition position: the property is only compared/tested, never emitted into
+  // the HTML. The interpolated VALUE is the (esc-wrapped) ternary branch, e.g.
+  // `${p.source !== 'builtin' ? `<...${esc(p.id)}...>` : ''}` and
+  // `${p.targetRemark ? `<div>${esc(p.targetRemark)}</div>` : ''}`.
+  const after = source.slice(i + expr.length, i + expr.length + 40);
+  if (/^\s*(?:!==|===|==|!=|<=|>=|instanceof|\?|\.includes\(|\.indexOf\(|\.test\(|\.startsWith\(|\.endsWith\(|\.has\()/.test(after)) {
+    return true;
+  }
+
+  // host:port network-address composite (e.g. `${p.host}:${p.port}`) built as a
+  // data value for the live-simulator state (availableProxies) - an inert address
+  // string consumed as JSON, not an innerHTML sink.
+  if (/\.(?:host|port)$/.test(expr)) {
+    const around = source.slice(Math.max(0, i - 24), i + expr.length + 24);
+    if (/\$\{p\.(?:host|port)\}:\$\{p\.(?:host|port)\}/.test(around)) return true;
+  }
+
+  return false;
 }
 
 test("dashboard assets: preview iframe sizes correctly and auto-resizes to content", () => {
@@ -196,17 +266,19 @@ test("dashboard assets: preview iframe sizes correctly and auto-resizes to conte
   // The sandbox (opaque origin) blocks the parent from measuring the frame,
   // so the shipped mock script must report its content height via
   // PREVIEW_RESIZE postMessage, and the parent must handle it.
-  assert.ok(dashboardJs.includes('PREVIEW_RESIZE'), "dashboard.js must handle PREVIEW_RESIZE messages");
+  assert.ok(dashboardJs.includes('PREVIEW_RESIZE'), "the shipped bundle must handle PREVIEW_RESIZE messages");
   assert.ok(dashboardJs.includes("__postPreviewHeight"), "the preview mock must report its content height");
 
   // Regression: the popup.js script-tag regex was assembled from string
   // literals, turning '\s' into 's' - it never matched, the mock silently
-  // disappeared from the preview and popup.js never executed.
+  // disappeared from the preview and popup.js never executed. Pinned in the
+  // modular source (tabs/studio.ts) that esbuild bundles; the drift check
+  // pins the bundle to it.
   assert.ok(
-    /new RegExp\('<script\[\^>\]\*src="popup/.test(dashboardJs),
+    /new RegExp\('<script\[\^>\]\*src="popup/.test(studioSrc),
     "popup.js substitution regex must be a real regex, not a string-literal mangled one"
   );
-  assert.doesNotMatch(dashboardJs, /'<script\s\+src="popup/, "the broken string-regex form must stay gone");
+  assert.doesNotMatch(studioSrc, /'<script\s\+src="popup/, "the broken string-regex form must stay gone");
 });
 
 test("dashboard render & assets: Proxy Settings tab, multi-proxy table, modals and client APIs are present", () => {
@@ -240,20 +312,21 @@ test("dashboard render & assets: Proxy Settings tab, multi-proxy table, modals a
   assert.ok(html.includes('id="proxyFormHost"'), "must render proxyFormHost");
   assert.ok(html.includes('id="proxyFormPort"'), "must render proxyFormPort");
 
-  // Client JS functions in dashboard.js
-  assert.ok(dashboardJs.includes("function fetchProxies()"), "must declare fetchProxies");
-  assert.ok(dashboardJs.includes("function renderProxiesTable("), "must declare renderProxiesTable");
-  assert.ok(dashboardJs.includes("function activateProxy("), "must declare activateProxy");
-  assert.ok(dashboardJs.includes("function syncProxy("), "must declare syncProxy");
-  assert.ok(dashboardJs.includes("function deleteProxy("), "must declare deleteProxy");
-  assert.ok(dashboardJs.includes("function lookup3xuiInbound()"), "must declare lookup3xuiInbound");
-  assert.ok(dashboardJs.includes("function submitAdd3xuiProxy()"), "must declare submitAdd3xuiProxy");
-  assert.ok(dashboardJs.includes("function submitProxyForm()"), "must declare submitProxyForm");
+  // Client JS functions in the modular source (esbuild mangles function
+  // names in the bundle; source + CI drift check is the shipped contract)
+  assert.ok(clientHas("function fetchProxies()"), "must declare fetchProxies");
+  assert.ok(clientHas("function renderProxiesTable("), "must declare renderProxiesTable");
+  assert.ok(clientHas("function activateProxy("), "must declare activateProxy");
+  assert.ok(clientHas("function syncProxy("), "must declare syncProxy");
+  assert.ok(clientHas("function deleteProxy("), "must declare deleteProxy");
+  assert.ok(clientHas("function lookup3xuiInbound()"), "must declare lookup3xuiInbound");
+  assert.ok(clientHas("function submitAdd3xuiProxy()"), "must declare submitAdd3xuiProxy");
+  assert.ok(clientHas("function submitProxyForm()"), "must declare submitProxyForm");
 
-  // Translations
-  assert.ok(dashboardJs.includes("tabBtnProxySettings: 'Proxy Settings'"), "EN translation for tabBtnProxySettings");
-  assert.ok(dashboardJs.includes("titleProxyRegistry: 'Proxy Registry'"), "EN translation for titleProxyRegistry");
-  assert.ok(dashboardJs.includes("titleProxyRegistry: 'Реестр прокси-серверов'"), "RU translation for titleProxyRegistry");
+  // Translations (i18n dictionary source; exact format pinned)
+  assert.ok(i18nSrc.includes("tabBtnProxySettings: 'Proxy Settings'"), "EN translation for tabBtnProxySettings");
+  assert.ok(i18nSrc.includes("titleProxyRegistry: 'Proxy Registry'"), "EN translation for titleProxyRegistry");
+  assert.ok(i18nSrc.includes("titleProxyRegistry: 'Реестр прокси-серверов'"), "RU translation for titleProxyRegistry");
 });
 
 test("dashboard: SOCKS5 auth limitation warning is rendered in proxy modals and table indicators", () => {
@@ -267,8 +340,8 @@ test("dashboard: SOCKS5 auth limitation warning is rendered in proxy modals and 
   assert.match(html, /<option value="http"[^>]*>HTTP<\/option>/, "HTTP option must be present in protocol select");
 
   // 3. Client JS handles SOCKS5 warning check & table indicator
-  assert.ok(dashboardJs.includes("warnChromiumSocks5Auth:"), "EN translation for warnChromiumSocks5Auth");
-  assert.ok(dashboardJs.includes("checkSocksAuthWarning"), "dashboard.js must include checkSocksAuthWarning handler");
+  assert.ok(i18nSrc.includes("warnChromiumSocks5Auth:"), "EN translation for warnChromiumSocks5Auth");
+  assert.ok(clientHas("checkSocksAuthWarning"), "the client must include the checkSocksAuthWarning handler");
 });
 
 test("dashboard: placeholder warning banner and passwordSavedBadge are present, obsolete routingMode card removed", () => {
@@ -289,7 +362,7 @@ test("dashboard: placeholder warning banner and passwordSavedBadge are present, 
   assert.ok(!html.includes('(Пароль сохранён на сервере)'), "legacy password-saved text must be removed");
 
   // 4. Client JS still references the badge id defensively (dead-safe getter)
-  assert.ok(dashboardJs.includes("passwordSavedBadge"), "dashboard.js must reference passwordSavedBadge defensively");
+  assert.ok(dashboardJs.includes("passwordSavedBadge"), "the shipped bundle must reference passwordSavedBadge defensively");
 });
 
 

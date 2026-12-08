@@ -21,6 +21,16 @@ export * from './tabs/telemetry.js';
 export * from './tabs/gpo.js';
 export { APP_THEME_PRESETS } from './core/theme.js';
 
+// D-05 (PRE-REFACTOR-STABILIZATION): wire the post-login boot re-entry hook. The
+// modular port replaced the monolith's direct bootDashboard() call in the login
+// success path with the decoupled bootDashboardCallback (api.ts handleLoginSubmit
+// to avoid an api<->index import cycle), but registerBootCallback was never
+// invoked - so an interactive login left bootDashboardCallback null and the
+// dashboard never re-booted (refreshAll / timers never started). Registering the
+// hoisted bootDashboard here restores the contract: handleLoginSubmit re-invokes
+// it after a successful login, including the loginPendingRetry path.
+api.registerBootCallback(bootDashboard);
+
 // Immediate theme boot to prevent FOUC (Flash of Unstyled Content)
 try {
   const _bootLayout = localStorage.getItem('pec_server_layout') || 'console';

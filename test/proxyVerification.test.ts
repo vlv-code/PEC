@@ -171,19 +171,38 @@ test("probeProxyEgress connects to responsive SOCKS5 proxy and parses egress IP"
   }
 });
 
-test("D-06: dashboard.js does not trigger checkAllProxies automatically on tab switch", async () => {
+test("D-06: dashboard client does not trigger checkAllProxies automatically on tab switch", async () => {
   const fs = await import("node:fs");
   const path = await import("node:path");
-  const js = fs.readFileSync(path.resolve("public/dashboard.js"), "utf8");
+  // PRE-REFACTOR-STABILIZATION (b): migrated from the legacy monolith
+  // public/dashboard.js (removed; history: git show
+  // c1d5ee2fd16e2ae82a9fdae6ee322b7e56437915:public/dashboard.js) to the modular
+  // source - tabs/proxies.ts (checkAllProxies) and index.ts (switchTab). The CI
+  // drift check pins the shipped bundle (public/dashboard.min.js) to this source.
+  const proxiesSrc = fs.readFileSync(path.resolve("src/client/dashboard/tabs/proxies.ts"), "utf8");
+  const indexSrc = fs.readFileSync(path.resolve("src/client/dashboard/index.ts"), "utf8");
 
   assert.ok(
-    js.includes("function checkAllProxies()"),
-    "dashboard.js must define checkAllProxies function for manual invocation"
+    proxiesSrc.includes("function checkAllProxies()"),
+    "proxies.ts must define checkAllProxies function for manual invocation"
   );
-  const switchTabMatch = js.match(/function switchTab\(name\) \{([\s\S]*?)\n    \}/);
-  assert.ok(switchTabMatch, "switchTab function must exist in dashboard.js");
+
+  // Extract the switchTab body with balanced-brace matching (the TS signature
+  // differs from the monolith's `switchTab(name)`).
+  const marker = "function switchTab(";
+  const start = indexSrc.indexOf(marker);
+  assert.ok(start !== -1, "switchTab function must exist in index.ts");
+  const braceStart = indexSrc.indexOf("{", start);
+  let depth = 1;
+  let i = braceStart + 1;
+  while (i < indexSrc.length && depth > 0) {
+    if (indexSrc[i] === "{") depth++;
+    else if (indexSrc[i] === "}") depth--;
+    i++;
+  }
+  const switchTabBody = indexSrc.slice(braceStart, i);
   assert.strictEqual(
-    switchTabMatch[1].includes("checkAllProxies"),
+    switchTabBody.includes("checkAllProxies"),
     false,
     "switchTab must not trigger checkAllProxies automatically when switching to proxy-settings"
   );

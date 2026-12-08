@@ -91,9 +91,14 @@ test("dashboard UI: fleet table contains multi-select header, sortable attribute
   assert.ok(html.includes('data-sort="id"'), "dashboardView must have sortable id header");
   assert.ok(html.includes('data-sort="ip"'), "dashboardView must have sortable ip header");
 
-  // 3. Client script support
-  const js = fs.readFileSync(path.resolve("public/dashboard.js"), "utf8");
-  assert.ok(js.includes("selectedFleetInstances"), "dashboard.js must track selectedFleetInstances");
-  assert.ok(js.includes("/api/instances/bulk-assign-proxy") || js.includes("/bulk-assign-proxy"), "dashboard.js must call bulk-assign-proxy");
-  assert.ok(js.includes("/api/instances/bulk-delete") || js.includes("/bulk-delete"), "dashboard.js must call bulk-delete");
+  // 3. Client script support (PRE-REFACTOR-STABILIZATION (b): migrated from the
+  // legacy monolith public/dashboard.js - removed; history: git show
+  // c1d5ee2fd16e2ae82a9fdae6ee322b7e56437915:public/dashboard.js - to the shipped
+  // bundle for the endpoint URLs and the modular source for the selection-state
+  // symbol that esbuild mangles.)
+  const js = fs.readFileSync(path.resolve("public/dashboard.min.js"), "utf8");
+  const telemetrySrc = fs.readFileSync(path.resolve("src/client/dashboard/tabs/telemetry.ts"), "utf8");
+  assert.ok(telemetrySrc.includes("selectedFleetInstances"), "fleet client source must track selectedFleetInstances");
+  assert.ok(js.includes("/api/instances/bulk-assign-proxy") || js.includes("/bulk-assign-proxy"), "bundle must call bulk-assign-proxy");
+  assert.ok(js.includes("/api/instances/bulk-delete") || js.includes("/bulk-delete"), "bundle must call bulk-delete");
 });

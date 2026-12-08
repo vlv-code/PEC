@@ -11,7 +11,6 @@
       "server.ts",
       "scripts/**",
       "extension/*.js",
-      "public/dashboard.js",
       "test/**"
     ]
   },
@@ -57,7 +56,7 @@
   },
   "overrides": [
     {
-      "includes": ["public/dashboard.js", "extension/*.js"],
+      "includes": ["extension/*.js"],
       "linter": {
         "rules": {
           "recommended": false,

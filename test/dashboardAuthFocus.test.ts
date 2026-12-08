@@ -4,19 +4,27 @@ import fs from "node:fs";
 import path from "node:path";
 import { renderDashboardHtml } from "../src/views/dashboardView.js";
 
-test("login focus bug: public/dashboard.js manages background timers safely and prevents focus stealing", () => {
-  const js = fs.readFileSync(path.resolve("public/dashboard.js"), "utf8");
+test("login focus bug: modular dashboard client manages background timers safely and prevents focus stealing", () => {
+  // PRE-REFACTOR-STABILIZATION (b): migrated from the legacy monolith
+  // public/dashboard.js (removed; history: git show
+  // c1d5ee2fd16e2ae82a9fdae6ee322b7e56437915:public/dashboard.js) to the modular
+  // client source it was ported from. Auth/timer logic lives in core/api.ts
+  // (adminFetch, showAuthStep, logoutDashboard) and core/state.ts (timers); the
+  // CI drift check pins the shipped bundle (public/dashboard.min.js) to this source.
+  const apiSrc = fs.readFileSync(path.resolve("src/client/dashboard/core/api.ts"), "utf8");
+  const stateSrc = fs.readFileSync(path.resolve("src/client/dashboard/core/state.ts"), "utf8");
+  const js = apiSrc + "\n" + stateSrc;
 
   // 1. Must define a way to stop dashboard timers so polling does not continue when logged out
   assert.ok(
     js.includes("stopDashboardTimers") || js.includes("stopTimers"),
-    "dashboard.js must define stopDashboardTimers to clean up background intervals"
+    "modular client source must define stopDashboardTimers to clean up background intervals"
   );
 
   // 2. Both loadInstances and fetchStatus timers must be tracked and clearable
   assert.ok(
     js.includes("pecTimerInstances") || js.includes("pecTimers"),
-    "dashboard.js must track background timer handles"
+    "modular client source must track background timer handles"
   );
 
   // 3. logoutDashboard must stop timers

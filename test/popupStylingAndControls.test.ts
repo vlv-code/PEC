@@ -190,20 +190,26 @@ test("dashboard.css ensures high contrast for active studio theme mode button in
   );
 });
 
-test("dashboard.js updateLivePreview synchronizes data-theme on html and updates version tag", () => {
-  const js = fs.readFileSync(path.resolve("public/dashboard.js"), "utf8");
+test("studio updateLivePreview synchronizes data-theme on html and updates version tag", () => {
+  // PRE-REFACTOR-STABILIZATION (b): migrated from the legacy monolith
+  // public/dashboard.js (removed; history: git show
+  // c1d5ee2fd16e2ae82a9fdae6ee322b7e56437915:public/dashboard.js) to the
+  // modular source (tabs/studio.ts) that esbuild bundles into
+  // public/dashboard.min.js; the CI drift check pins bundle == source, and all
+  // three pinned substrings survive minification verbatim (string/regex literals).
+  const js = fs.readFileSync(path.resolve("src/client/dashboard/tabs/studio.ts"), "utf8");
 
   assert.ok(
     js.includes("UPDATE_STUDIO_VERSION"),
-    "dashboard.js must broadcast UPDATE_STUDIO_VERSION message to live simulator"
+    "studio.ts must broadcast UPDATE_STUDIO_VERSION message to live simulator"
   );
   assert.ok(
     js.includes("doc.replace(/<span class=\"version-tag\">"),
-    "dashboard.js must substitute current version into version-tag in live preview"
+    "studio.ts must substitute current version into version-tag in live preview"
   );
   assert.ok(
     js.includes("doc.replace(/<html([^>]*)>/i"),
-    "dashboard.js must synchronize data-theme attribute on html in live preview"
+    "studio.ts must synchronize data-theme attribute on html in live preview"
   );
 });
 
