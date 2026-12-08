@@ -497,7 +497,33 @@ export const I18N: Record<string, Record<string, string>> = {
         descZeroTrustAdPull: 'The server verifies user domain group membership via Zero-Trust policy. For the extension to transmit the employee domain login (<code>DOMAIN\\username</code>), workstations must configure <code>domainUser = %USERDOMAIN%\\%USERNAME%</code> via GPO (using GPMC registry settings or .REG files above). Configured devices appear in the Fleet with a <span class="badge badge-ad-user">DOMAIN\\user</span> badge. Enforcement follows a Pull model: extensions query the server periodically (default: every 5 minutes, or immediately upon browser restart), and access is revoked on the next request to <code>/api/sync</code>.',
 
         // Audit Logs
-        hintAuditEventsLegend: '<span><span class="badge badge-online">SERVED</span> Served PAC / creds</span> <span><span class="badge badge-online">SYNCED</span> Heartbeat / sync</span> <span><span class="badge badge-offline">REJECTED_TOKEN</span> Invalid token / AD rejection</span> <span><span class="badge badge-warning">DISABLE_PROXY</span> Proxy disabled via AD Kill-Switch</span> <span><span class="badge badge-offline">REJECTED_SSRF</span> LAN security guard (SSRF)</span>'
+        hintAuditEventsLegend: '<span><span class="badge badge-online">SERVED</span> Served PAC / creds</span> <span><span class="badge badge-online">SYNCED</span> Heartbeat / sync</span> <span><span class="badge badge-offline">REJECTED_TOKEN</span> Invalid token / AD rejection</span> <span><span class="badge badge-warning">DISABLE_PROXY</span> Proxy disabled via AD Kill-Switch</span> <span><span class="badge badge-offline">REJECTED_SSRF</span> LAN security guard (SSRF)</span>',
+
+        // PRE-REFACTOR-STABILIZATION (i18n-parity gate): data-i18n keys used by
+        // the dashboard view markup but missing from the dictionaries (audit
+        // v1.0.8 QUAL). Keep ru/en key sets identical (dashboardClientUnits).
+        btnAddAppRule: '+ Add Process Rule',
+        btnBulkAssignProfile: 'Assign Profile',
+        btnBulkAssignProxy: 'Assign Proxy',
+        btnBulkDelete: 'Delete Selected',
+        btnBulkRevokeTokens: 'Revoke Tokens',
+        btnCheckAllProxies: '⚡ Check All',
+        btnRefresh: 'Refresh',
+        btnSave: 'Save',
+        lblAdIdentifiers: 'Identifiers:',
+        lblAppLayout: 'Interface Layout:',
+        lblFleetSelected: 'selected',
+        optBulkProfileSelect: 'Select profile...',
+        optBulkProxySelect: 'Select proxy...',
+        tabPrevLog: 'Log',
+        tabPrevMain: 'Main',
+        tabPrevRules: 'Rules',
+        tabPrevSettings: 'Settings',
+        tabPrevTraffic: 'Traffic',
+        thProxyEgress: 'Egress IP / Geo',
+        thProxyLatency: 'Latency',
+        titleCompilerWarning: 'C/C++ compiler not detected',
+        titleReleasesBanner: 'Release management and instant version rollback'
       },
       ru: {
         appTitle: 'PEC - Proxy Extension Corp',
@@ -996,6 +1022,32 @@ export const I18N: Record<string, Record<string, string>> = {
         descZeroTrustAdPull: 'Сервер проверяет членство пользователей в доменной группе по протоколу Zero-Trust. Чтобы расширение отправляло доменный логин сотрудника (<code>DOMAIN\\username</code>), на рабочих станциях через GPO должен быть задан параметр <code>domainUser = %USERDOMAIN%\\%USERNAME%</code> (настраивается в блоке GPO выше через параметры реестра GPMC или готовый .REG файл). Устройства с применённой политикой отображаются во «Флоте» с бейджем <span class="badge badge-ad-user">ДОМЕН\\пользователь</span>. Проверка доступа выполняется по Pull-модели: расширения сверяются с сервером по расписанию (по умолчанию каждые 5 минут, либо немедленно при перезапуске браузера), и доступ отзывается при очередном обращении к <code>/api/sync</code>.',
 
         // Audit Logs
-        hintAuditEventsLegend: '<span><span class="badge badge-online">SERVED</span> Выдача PAC/кредов</span> <span><span class="badge badge-online">SYNCED</span> Heartbeat / синхронизация</span> <span><span class="badge badge-offline">REJECTED_TOKEN</span> Неверный токен / отказ AD</span> <span><span class="badge badge-warning">DISABLE_PROXY</span> Сброс прокси по AD Kill-Switch</span> <span><span class="badge badge-offline">REJECTED_SSRF</span> Защита локальной сети (SSRF)</span>'
+        hintAuditEventsLegend: '<span><span class="badge badge-online">SERVED</span> Выдача PAC/кредов</span> <span><span class="badge badge-online">SYNCED</span> Heartbeat / синхронизация</span> <span><span class="badge badge-offline">REJECTED_TOKEN</span> Неверный токен / отказ AD</span> <span><span class="badge badge-warning">DISABLE_PROXY</span> Сброс прокси по AD Kill-Switch</span> <span><span class="badge badge-offline">REJECTED_SSRF</span> Защита локальной сети (SSRF)</span>',
+
+        // PRE-REFACTOR-STABILIZATION (i18n-parity gate): ru counterparts of the
+        // 22 keys added to the en section above; values mirror the view markup
+        // fallbacks so the pre-JS first paint matches the applied ru text.
+        btnAddAppRule: '+ Добавить правило процесса',
+        btnBulkAssignProfile: 'Назначить профиль',
+        btnBulkAssignProxy: 'Назначить прокси',
+        btnBulkDelete: 'Удалить выбранные',
+        btnBulkRevokeTokens: 'Отозвать токены',
+        btnCheckAllProxies: '⚡ Проверить все',
+        btnRefresh: 'Обновить',
+        btnSave: 'Сохранить',
+        lblAdIdentifiers: 'Идентификаторов:',
+        lblAppLayout: 'Геометрия интерфейса:',
+        lblFleetSelected: 'выбрано',
+        optBulkProfileSelect: 'Выберите профиль...',
+        optBulkProxySelect: 'Выберите прокси...',
+        tabPrevLog: 'Журнал',
+        tabPrevMain: 'Главная',
+        tabPrevRules: 'Правила',
+        tabPrevSettings: 'Настройки',
+        tabPrevTraffic: 'Трафик',
+        thProxyEgress: 'Egress IP / Гео',
+        thProxyLatency: 'Задержка',
+        titleCompilerWarning: 'Компилятор C/C++ не обнаружен',
+        titleReleasesBanner: 'Управление релизами и моментальный откат версий'
       }
     };

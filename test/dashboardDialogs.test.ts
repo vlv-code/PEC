@@ -6,34 +6,42 @@ import path from "node:path";
 import vm from "node:vm";
 import { setupDashboardDom } from "./helpers/dashboardDom.js";
 
-const dashboardJsPath = path.resolve("public/dashboard.js");
+const dashboardMinJsPath = path.resolve("public/dashboard.min.js");
 const dashboardCssPath = path.resolve("public/dashboard.css");
 
-test("D-DIALOG-01: public/dashboard.js defines window.pecConfirm and window.pecPrompt", () => {
-  const js = fs.readFileSync(dashboardJsPath, "utf8");
-  assert.match(js, /function\s+pecConfirm\b|window\.pecConfirm\s*=/);
-  assert.match(js, /function\s+pecPrompt\b|window\.pecPrompt\s*=/);
-  assert.match(js, /window\.pecConfirm\s*=\s*pecConfirm/);
-  assert.match(js, /window\.pecPrompt\s*=\s*pecPrompt/);
+test("D-DIALOG-01: public/dashboard.min.js exports pecConfirm/pecPrompt and spreads them onto window", () => {
+  const js = fs.readFileSync(dashboardMinJsPath, "utf8");
+  // PRE-REFACTOR-STABILIZATION (b): the legacy monolith public/dashboard.js was
+  // removed (history stays reachable via
+  // git show c1d5ee2fd16e2ae82a9fdae6ee322b7e56437915:public/dashboard.js).
+  // esbuild --minify mangles function names, so the literal `window.pecConfirm
+  // = pecConfirm` form survives as the module export map (pecConfirm:()=>X)
+  // that index.ts spreads onto window via Object.assign(window, {...notify}).
+  // D-DIALOG-04 proves the runtime window exposure behaviorally through the
+  // same shipped bundle, so the structural check stays equivalent, not weaker.
+  assert.match(js, /pecConfirm:\(\)=>[A-Za-z_$][\w$]*/);
+  assert.match(js, /pecPrompt:\(\)=>[A-Za-z_$][\w$]*/);
+  assert.ok(js.includes("Object.assign(window"), "the bundle must spread module namespaces onto window");
 });
 
-test("D-DIALOG-02: public/dashboard.js contains no unmediated alert(), confirm(), prompt() calls", () => {
-  const rawJs = fs.readFileSync(dashboardJsPath, "utf8");
-  // Strip comments and strings/templates to isolate executable invocations
-  const stripped = rawJs.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, "");
-
-  // Match alert(, confirm(, prompt(, window.alert(, window.confirm(, window.prompt(
+test("D-DIALOG-02: public/dashboard.min.js contains no unmediated alert(), confirm(), prompt() calls", () => {
+  const js = fs.readFileSync(dashboardMinJsPath, "utf8");
+  // PRE-REFACTOR-STABILIZATION (b): migrated from the legacy monolith to the
+  // shipped bundle. No comment-stripping pass: esbuild strips comments during
+  // build:ui, and a `//...` strip on a minified single-line bundle would eat
+  // the code after the first URL string literal. The invocation regex itself
+  // is unchanged (same matching strength as the legacy assertion).
   const invocationRegex = /(?:^|[^\w$.])(window\.)?(alert|confirm|prompt)\s*\(/g;
   const matches: string[] = [];
   let m: RegExpExecArray | null;
-  while ((m = invocationRegex.exec(stripped)) !== null) {
+  while ((m = invocationRegex.exec(js)) !== null) {
     matches.push(m[0].trim());
   }
 
   assert.deepEqual(
     matches,
     [],
-    `Found unmediated browser dialog calls in dashboard.js: ${matches.join(", ")}`
+    `Found unmediated browser dialog calls in dashboard.min.js: ${matches.join(", ")}`
   );
 });
 

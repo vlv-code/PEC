@@ -33,20 +33,29 @@ test("dashboardView renders modalEditRule with all required form controls", () =
   assert.ok(html.includes('id="btnCancelEditRule"'), "btnCancelEditRule button must be present");
 });
 
-test("dashboard.js implements rule editing UI and handlers", () => {
-  const js = fs.readFileSync("public/dashboard.js", "utf8");
+test("dashboard client implements rule editing UI and handlers", async () => {
+  // PRE-REFACTOR-STABILIZATION (b): migrated from the legacy monolith
+  // public/dashboard.js (removed; history: git show
+  // c1d5ee2fd16e2ae82a9fdae6ee322b7e56437915:public/dashboard.js) to the modular
+  // source. Static contracts pin core/i18n.ts (dictionary) + tabs/routing.ts
+  // (handlers). The behavioral block now drives the REAL routing.ts functions
+  // against a mock document: the monolith's new Function extraction cannot run on
+  // TS-typed, state-coupled module source, and the shipped bundle mangles these
+  // names - importing the source under tsx exercises the actual shipped logic.
+  const i18nSrc = fs.readFileSync("src/client/dashboard/core/i18n.ts", "utf8");
+  const routingSrc = fs.readFileSync("src/client/dashboard/tabs/routing.ts", "utf8");
 
   // Check translations
-  assert.ok(js.includes("titleEditRule: 'Edit Routing Rule'"), "EN dictionary must include titleEditRule");
-  assert.ok(js.includes("titleEditRule: 'Редактировать правило маршрутизации'"), "RU dictionary must include titleEditRule");
+  assert.ok(i18nSrc.includes("titleEditRule: 'Edit Routing Rule'"), "EN dictionary must include titleEditRule");
+  assert.ok(i18nSrc.includes("titleEditRule: 'Редактировать правило маршрутизации'"), "RU dictionary must include titleEditRule");
 
-  // Check renderRules has edit button
-  assert.ok(js.includes("btn-edit-rule"), "renderRules must render .btn-edit-rule");
-  assert.ok(js.includes("openEditRuleModal"), "dashboard.js must define openEditRuleModal");
-  assert.ok(js.includes("closeEditRuleModal"), "dashboard.js must define closeEditRuleModal");
-  assert.ok(js.includes("saveEditedRule"), "dashboard.js must define saveEditedRule");
+  // Check renderRules has edit button + handlers are defined
+  assert.ok(routingSrc.includes("btn-edit-rule"), "renderRules must render .btn-edit-rule");
+  assert.ok(routingSrc.includes("openEditRuleModal"), "routing.ts must define openEditRuleModal");
+  assert.ok(routingSrc.includes("closeEditRuleModal"), "routing.ts must define closeEditRuleModal");
+  assert.ok(routingSrc.includes("saveEditedRule"), "routing.ts must define saveEditedRule");
 
-  // Test functional logic of openEditRuleModal and saveEditedRule
+  // Test functional logic of the real openEditRuleModal / saveEditedRule.
   const domElements: Record<string, any> = {
     modalEditRule: { style: { display: "none" } },
     editRuleIndex: { value: "" },
@@ -56,61 +65,61 @@ test("dashboard.js implements rule editing UI and handlers", () => {
     editRuleError: { style: { display: "none" }, textContent: "" },
     rulesTableBody: { innerHTML: "" },
   };
-
-  const currentProfile = {
-    id: "prof_test",
-    name: "Test Profile",
-    rules: [
-      { id: "r1", name: "Old Rule", pattern: "old.example.com", action: "direct", enabled: true, targetType: "wildcard" },
-      { id: "r2", name: "Preset Rule", pattern: "preset:ai", action: "proxy", enabled: true, targetType: "preset" },
-    ],
-  };
-
-  let unsavedRouting = false;
-  const setUnsavedRouting = (v: boolean) => { unsavedRouting = v; };
-  const toast = () => {};
-  const esc = (s: string) => s;
-  const currentLang = "ru";
-
-  const win: any = {};
-  const doc = {
+  const mockDoc: any = {
     getElementById: (id: string) => domElements[id] || { value: "", style: {} },
     addEventListener: () => {},
+    createElement: () => ({ style: {}, setAttribute: () => {}, appendChild: () => {} }),
+    body: { appendChild: () => {} },
   };
 
-  // Extract functions
-  const fnsCode = js.substring(js.indexOf("function openEditRuleModal"), js.indexOf("function addPresetRule"));
-  const context = new Function(
-    "currentProfile",
-    "document",
-    "currentLang",
-    "setUnsavedRouting",
-    "toast",
-    "renderRules",
-    `${fnsCode}; return { openEditRuleModal, closeEditRuleModal, saveEditedRule };`
-  )(currentProfile, doc, currentLang, setUnsavedRouting, toast, () => {});
+  const prevDoc = (globalThis as any).document;
+  (globalThis as any).document = mockDoc;
+  try {
+    const { state } = await import("../src/client/dashboard/core/state.js");
+    const { openEditRuleModal, saveEditedRule, setUnsavedRouting } =
+      await import("../src/client/dashboard/tabs/routing.js");
 
-  const { openEditRuleModal: openFn, saveEditedRule: saveFn } = context;
+    const currentProfile: any = {
+      id: "prof_test",
+      name: "Test Profile",
+      rules: [
+        { id: "r1", name: "Old Rule", pattern: "old.example.com", action: "direct", enabled: true, targetType: "wildcard" },
+        { id: "r2", name: "Preset Rule", pattern: "preset:ai", action: "proxy", enabled: true, targetType: "preset" },
+      ],
+    };
+    const prevProfile = state.currentProfile;
+    const prevLang = state.currentLang;
+    state.currentProfile = currentProfile;
+    state.currentLang = "ru";
+    setUnsavedRouting(false);
 
-  // 1. Open edit modal for rule index 0
-  openFn(0);
-  assert.equal(domElements.editRuleIndex.value, "0");
-  assert.equal(domElements.editRuleName.value, "Old Rule");
-  assert.equal(domElements.editRulePattern.value, "old.example.com");
-  assert.equal(domElements.editRuleAction.value, "direct");
-  assert.equal(domElements.modalEditRule.style.display, "flex");
+    try {
+      // 1. Open edit modal for rule index 0
+      openEditRuleModal(0);
+      assert.equal(domElements.editRuleIndex.value, "0");
+      assert.equal(domElements.editRuleName.value, "Old Rule");
+      assert.equal(domElements.editRulePattern.value, "old.example.com");
+      assert.equal(domElements.editRuleAction.value, "direct");
+      assert.equal(domElements.modalEditRule.style.display, "flex");
 
-  // 2. Modify values in DOM
-  domElements.editRuleName.value = "Updated Domain Rule";
-  domElements.editRulePattern.value = "new.example.com, api.new.com";
-  domElements.editRuleAction.value = "proxy";
+      // 2. Modify values in DOM
+      domElements.editRuleName.value = "Updated Domain Rule";
+      domElements.editRulePattern.value = "new.example.com, api.new.com";
+      domElements.editRuleAction.value = "proxy";
 
-  // 3. Save edited rule
-  saveFn();
-  assert.equal(currentProfile.rules[0].name, "Updated Domain Rule");
-  assert.equal(currentProfile.rules[0].pattern, "new.example.com, api.new.com");
-  assert.equal(currentProfile.rules[0].action, "proxy");
-  assert.equal(currentProfile.rules[0].targetType, "wildcard");
-  assert.equal(unsavedRouting, true, "setUnsavedRouting must be marked true");
-  assert.equal(domElements.modalEditRule.style.display, "none", "modal must be closed after save");
+      // 3. Save edited rule
+      saveEditedRule();
+      assert.equal(currentProfile.rules[0].name, "Updated Domain Rule");
+      assert.equal(currentProfile.rules[0].pattern, "new.example.com, api.new.com");
+      assert.equal(currentProfile.rules[0].action, "proxy");
+      assert.equal(currentProfile.rules[0].targetType, "wildcard");
+      assert.equal(state.hasUnsavedRouting, true, "setUnsavedRouting must mark the profile dirty");
+      assert.equal(domElements.modalEditRule.style.display, "none", "modal must be closed after save");
+    } finally {
+      state.currentProfile = prevProfile;
+      state.currentLang = prevLang;
+    }
+  } finally {
+    (globalThis as any).document = prevDoc;
+  }
 });

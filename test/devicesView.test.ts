@@ -9,8 +9,16 @@ import { registerHeartbeat, getActiveInstances } from "../src/instances.js";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
+// PRE-REFACTOR-STABILIZATION (b): migrated from the legacy monolith
+// public/dashboard.js (removed; history: git show
+// c1d5ee2fd16e2ae82a9fdae6ee322b7e56437915:public/dashboard.js) to the shipped
+// bundle for the class/URL/symbol literals and core/i18n.ts for the dictionary.
 const dashboardJs = readFileSync(
-  fileURLToPath(new URL("../public/dashboard.js", import.meta.url)),
+  fileURLToPath(new URL("../public/dashboard.min.js", import.meta.url)),
+  "utf-8"
+);
+const i18nSrc = readFileSync(
+  fileURLToPath(new URL("../src/client/dashboard/core/i18n.ts", import.meta.url)),
   "utf-8"
 );
 
@@ -29,14 +37,14 @@ test("Dashboard renders Fleet navigation and titles", () => {
   assert.match(html, /Действия/);
 });
 
-test("public/dashboard.js defines delete device functionality and updated dictionary", () => {
-  // Checks for delete instance button and API interaction
+test("dashboard bundle defines delete device functionality and updated dictionary", () => {
+  // Checks for delete instance button and API interaction in the shipped bundle
   assert.match(dashboardJs, /btn-delete-instance/);
   assert.match(dashboardJs, /DELETE/);
   assert.match(dashboardJs, /\/api\/instances\//);
   assert.match(dashboardJs, /renderInstancesTable/);
-  // Ensure Russian translations use Флот
-  assert.match(dashboardJs, /'Группа флота'/);
+  // Ensure Russian translations use Флот (dictionary source, single-quoted literals)
+  assert.match(i18nSrc, /'Группа флота'/);
 });
 
 test("DELETE /api/instances/:id deletes an existing instance", async () => {

@@ -89,12 +89,19 @@ test("Dashboard UI: fleet table includes username column and pairing display", a
 });
 
 test("Dashboard UI: renderReleasesTable correctly distinguishes active vs archived release rows", () => {
-  const jsContent = fs.readFileSync(path.resolve("./public/dashboard.js"), "utf-8");
+  // PRE-REFACTOR-STABILIZATION (b): migrated from the legacy monolith
+  // public/dashboard.js (removed; history: git show
+  // c1d5ee2fd16e2ae82a9fdae6ee322b7e56437915:public/dashboard.js) to the
+  // modular source (tabs/telemetry.ts) that esbuild bundles into
+  // public/dashboard.min.js - esbuild mangles local variable names, so
+  // `rel.isActive`-shaped statements are only greppable in the source. The
+  // CI drift check pins the bundle to this source.
+  const jsContent = fs.readFileSync(path.resolve("src/client/dashboard/tabs/telemetry.ts"), "utf-8");
 
   // Extract renderReleasesTable and its dependencies to execute in a light VM
   assert.ok(
     jsContent.includes("rel.isActive"),
-    "dashboard.js must inspect rel.isActive property"
+    "telemetry.ts must inspect rel.isActive property"
   );
 
   // Simulate row generator logic
@@ -114,13 +121,13 @@ test("Dashboard UI: renderReleasesTable correctly distinguishes active vs archiv
     isActive: false,
   };
 
-  // Check code pattern in dashboard.js
+  // Check code pattern in telemetry.ts
   assert.ok(
     jsContent.includes("const isActive = Boolean(rel.isActive || rel.active);"),
-    "dashboard.js must compute isActive using rel.isActive"
+    "telemetry.ts must compute isActive using rel.isActive"
   );
   assert.ok(
     jsContent.includes("downloadReleaseVersion("),
-    "dashboard.js must trigger downloadReleaseVersion from download button"
+    "telemetry.ts must trigger downloadReleaseVersion from download button"
   );
 });

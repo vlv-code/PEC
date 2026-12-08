@@ -40,23 +40,30 @@ test("Domain 3 A11y: 100% of <label> tags in renderDashboardHtml have a valid fo
 test("Domain 3 i18n: navigation tabs have default Russian labels with preserved data-i18n", () => {
   const html = renderDashboardHtml({});
 
+  // PRE-REFACTOR-STABILIZATION (a): the HTML fallback is now i18n-parity aligned
+  // with the ru dictionary, so the expected labels are the ru dict values
+  // (tabBtnRouting/tabBtnGpo/tabBtnLogs had drifted fallbacks before the fix).
   const expectedTabs = [
-    { id: "tabBtnRouting", i18n: "tabBtnRouting", text: "Маршрутизация и геобазы" },
+    { id: "tabBtnRouting", i18n: "tabBtnRouting", text: "Маршрутизация и Гео-базы" },
     { id: "tabBtnProxySettings", i18n: "tabBtnProxySettings", text: "Настройки прокси" },
     { id: "tabBtnBuilder", i18n: "tabBtnBuilder", text: "Конструктор расширения" },
-    { id: "tabBtnGpo", i18n: "tabBtnGpo", text: "Развертывание GPO" },
-    { id: "tabBtnLogs", i18n: "tabBtnLogs", text: "Аудит и тестирование" },
+    { id: "tabBtnGpo", i18n: "tabBtnGpo", text: "GPO & Реестр Windows" },
+    { id: "tabBtnLogs", i18n: "tabBtnLogs", text: "Аудит и Тестер API" },
   ];
 
   for (const tab of expectedTabs) {
     const buttonRegex = new RegExp(
-      `<button[^>]*id=[\"']${tab.id}[\"'][^>]*data-i18n=[\"']${tab.i18n}[\"'][^>]*>([\\s\\S]*?)<\\/button>`,
+      `<button[^>]*id=["']${tab.id}["'][^>]*data-i18n=["']${tab.i18n}["'][^>]*>([\\s\\S]*?)<\\/button>`,
       "i"
     );
     const match = html.match(buttonRegex);
     assert.ok(match, `Navigation button #${tab.id} with data-i18n="${tab.i18n}" must exist`);
+    // The raw fallback HTML-escapes "&" (tabBtnGpo ships "GPO &amp; Реестр
+    // Windows"); decode it so the goldens stay in visible-text form (the ru dict
+    // value). The leading inline <img> icon is irrelevant to the substring check.
+    const innerText = match[1].replace(/&amp;/g, "&");
     assert.ok(
-      match[1].includes(tab.text),
+      innerText.includes(tab.text),
       `Button #${tab.id} must contain Russian text "${tab.text}", found: "${match[1].trim()}"`
     );
   }

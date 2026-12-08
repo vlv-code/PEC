@@ -574,22 +574,47 @@ test("P-03: writeFileAtomic atomically persists files without leaving temporary 
   }
 });
 
-test("D-05 & D-06: dashboard.js cleans up checkAllProxies from tab navigation and calls bootDashboard on retry login", () => {
-  const js = fs.readFileSync(path.resolve("public/dashboard.js"), "utf8");
+test("D-05 & D-06: dashboard client cleans up checkAllProxies from tab navigation and re-boots after login", () => {
+  // PRE-REFACTOR-STABILIZATION (b): migrated from the legacy monolith
+  // public/dashboard.js (removed; history: git show
+  // c1d5ee2fd16e2ae82a9fdae6ee322b7e56437915:public/dashboard.js) to the modular
+  // source - index.ts (switchTab + boot-callback wiring), api.ts (handleLoginSubmit
+  // retry path). The CI drift check pins the shipped bundle to this source.
+  const indexSrc = fs.readFileSync(path.resolve("src/client/dashboard/index.ts"), "utf8");
+  const apiSrc = fs.readFileSync(path.resolve("src/client/dashboard/core/api.ts"), "utf8");
 
-  // D-06: checkAllProxies must NOT be invoked inside tab navigation
-  const tabSectionMatch = js.match(/name === 'proxy-settings' \|\| name === 'rotation'[\s\S]+?name === 'app-studio'/);
-  assert.ok(tabSectionMatch, "Tab navigation section must exist in dashboard.js");
+  // D-06: checkAllProxies must NOT be invoked inside tab navigation (switchTab).
+  const marker = "function switchTab(";
+  const start = indexSrc.indexOf(marker);
+  assert.ok(start !== -1, "switchTab function must exist in index.ts");
+  const braceStart = indexSrc.indexOf("{", start);
+  let depth = 1;
+  let i = braceStart + 1;
+  while (i < indexSrc.length && depth > 0) {
+    if (indexSrc[i] === "{") depth++;
+    else if (indexSrc[i] === "}") depth--;
+    i++;
+  }
+  const switchTabBody = indexSrc.slice(braceStart, i);
   assert.strictEqual(
-    tabSectionMatch[0].includes("checkAllProxies()"),
+    switchTabBody.includes("checkAllProxies"),
     false,
-    "checkAllProxies() must not be called when opening proxy-settings/rotation tab"
+    "checkAllProxies must not be called when switching tabs"
   );
 
-  // D-05: bootDashboard must be called after loginPendingRetry
+  // D-05: after a login that had a pending retry (401 -> re-login), the dashboard
+  // must re-boot. The modular port routes this through bootDashboardCallback
+  // (api.ts handleLoginSubmit) wired to bootDashboard via registerBootCallback in
+  // index.ts - asserting both the call site and the wiring keeps the contract intact
+  // (the callback was previously defined but never registered, so login never re-booted).
   assert.ok(
-    js.includes("if (loginPendingRetry) {\n            const r = loginPendingRetry;\n            loginPendingRetry = null;\n            adminFetch(r.url, r.opts).catch(function (e) { console.warn('Retry after login failed:', e); });\n          }\n          bootDashboard();") ||
-    js.includes("if (loginPendingRetry) {\r\n            const r = loginPendingRetry;\r\n            loginPendingRetry = null;\r\n            adminFetch(r.url, r.opts).catch(function (e) { console.warn('Retry after login failed:', e); });\r\n          }\r\n          bootDashboard();"),
-    "bootDashboard must be called unconditionally after login retry"
+    apiSrc.includes("if (loginPendingRetry) {") &&
+      apiSrc.includes("loginPendingRetry = null;") &&
+      /adminFetch\(r\.url, r\.opts\)[\s\S]{0,200}?if \(bootDashboardCallback\) bootDashboardCallback\(\);/.test(apiSrc),
+    "handleLoginSubmit must re-invoke bootDashboardCallback after consuming loginPendingRetry"
+  );
+  assert.ok(
+    indexSrc.includes("api.registerBootCallback(bootDashboard)"),
+    "index.ts must wire bootDashboard as the post-login boot callback (D-05)"
   );
 });
