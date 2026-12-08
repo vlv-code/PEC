@@ -7,7 +7,7 @@
 > PEC is strictly designed for on-premise deployment in closed corporate intranets and enterprise VPNs. Chrome extensions and desktop clients are distributed via Active Directory Group Policies (GPO: ExtensionInstallAllowlist + ExtensionInstallSources, Registry). Security is enforced through perimeter network isolation, AD Security Filtering, and dynamic credential rotation — not via client-side secret obfuscation.
 
 > [!NOTE]
-> **Project Status: Official Release (v1.0.0)**
+> **Project Status: Official Release (v1.0.8)**
 > Active feature development of PEC is complete. The platform is running in production: server core, dynamic PAC generation, browser extension synchronization, native desktop clients (DirectX 11 GUI, WinDivert driver, Linux daemon), and Active Directory GPO deployment. Ongoing support means bug fixes and improvements based on user feedback; issue reports and contributions are welcome.
 
 [![CI Status](https://github.com/vlv-code/PEC/actions/workflows/ci.yml/badge.svg)](https://github.com/vlv-code/PEC/actions)

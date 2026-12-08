@@ -13,7 +13,7 @@
 
 ## [v1.0.7] - 2026-11-26
 
-Шестой патч официального релиза (fixes-by-feedback).
+Седьмой патч официального релиза (fixes-by-feedback).
 
 ### ✨ Добавлено
 - **COMPOSE-ENV-WIRING**: документированные env-переменные теперь реально пробрасываются в контейнер — `ALLOW_INTERNAL_PANEL` + семьи `AD_*` ×11, `CODE_SIGN_*` ×8, misc (LOG_LEVEL/FORMAT, PROXY_HOST/PORT, PROXY_ECHO_URL, PROBE_INSECURE_TLS, PEC_METRICS_PUBLIC, PEC_SYNC_INTERVAL_MIN, PEC_PRIVATE_KEY_PATH/PEM, APP_BUILD_CONFIG/INFO, UPDATE_CHECK_REPO, ADMIN_USERNAME) прокинуты в `environment:` обоих шаблонов (`${VAR:-default}`); HTTP_PORT/HTTPS_PORT помечены host-run only (nginx ports). README: правило двух мест (`.env` + compose `environment:`) с командами проверки проброса. Живой кейс: `ALLOW_INTERNAL_PANEL=true` из `.env` не доходил до контейнера.
@@ -34,7 +34,7 @@
 ### 🔧 Исправления
 - **SYNC-FREQ-P3**: временной гейт на MV3 boot sync — устранены пачки sync-пингов каждые 1–15 секунд после пере-установки (wake-driven SW); интервал соблюдается.
 
-## [v1.0.5] - 2026-11-26## [v1.0.5] - 2026-11-26
+## [v1.0.5] - 2026-11-26
 
 Пятый патч официального релиза (fixes-by-feedback). Полноценный редактор геобаз (GEO-BUILDER-UX-4).
 
