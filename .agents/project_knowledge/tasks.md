@@ -63,6 +63,11 @@ Before starting work, every agent MUST review the active task list and, if neces
   - root_cause: probeSocks5Proxy sendHttpOverStream завершает замер только по socket 'end'; ответ api.ipify идёт с keep-alive и без FIN (через SOCKS5-туннель 3x-ui) → end не наступает → успешный ответ выбрасывается, таймаут 3000ms, статус ERROR при рабочем прокси
   - fix_scope: src/proxies.ts sendHttpOverStream: завершение по (а) Content-Length при достижении длины тела, ИЛИ (б) idle-timer ~500ms после последнего чанка, ИЛИ (в) сохранение частичного тела в таймаут-ветке (egressIp уже собран — не выбрасывать); RU/EN не затрагиваются
   - target_role: agent-general-worker
+- [?] PROBE [vlv-code/PEC::zcode::zc-main::agent-intake-dispatcher @ 2026-12-09 06:55] INC-LINUX-SYNC: Расширение на LINUX-машине: sync https://proxyex.ic-iskra.ru/api/sync → 'Failed to fetch' + fallback /creds тоже fails, ~300ms fast-fail (не таймаут); WebRTC-защита при этом применилась (SW жив)
+  - revisions: 1
+  - hypothesis [1]: Транспортный отказ: (1) DNS не резолвит внутреннюю зону ic-iskra.ru (Linux использует публичные резолверы); (2) TLS: корпоративный CA отсутствует в Linux trust store/NSS браузера; (3) машина вне LAN/без маршрута; (4) неподдерживаемый браузер (Firefox не грузит Chromium MV3-CRX-флоу)
+  - discriminator [1]: getent ahosts proxyex.ic-iskra.ru; curl -v https://proxyex.ic-iskra.ru/healthz; openssl s_client issuer; имя браузера
+
 
 
 
