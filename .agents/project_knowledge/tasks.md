@@ -71,6 +71,7 @@ Before starting work, every agent MUST review the active task list and, if neces
   - root_cause: Linux trust store lacks corporate AD CS root (IC Root/IC-SubCA) — GPO autoenroll covers only Windows; every HTTPS fetch to proxyex.ic-iskra.ru fails TLS verification error 19
   - fix_scope: No code. Ops: install corp CA on the Linux host (commands delivered). Optional docs tail: 'Linux workstation onboarding' section in deployment guide
   - target_role: agent-meta-guardian
+  - evidence [vlv-code/PEC::zcode::zc-main::agent-intake-dispatcher @ 2026-12-09 07:23]: cmd=`Browser full restart after CA install (system trust-source anchors + trust extract-compat, Omarchy/Arch)` | observed=`RESOLVED: 'Enrolled unique per-instance authorization token' → 'Sync successful: profile=1, mode=pac' → PAC 145834 bytes applied → 'Proxy verified: mode=pac_script, control=controlled_by_this_extension (active)'; instance inst_chrome_mxfrtgl7_ktiv37v9 enrolled. Инцидент закрыт: env-config (corp CA in Linux trust store + browser restart), код не менялся. Наблюдение для флота: PAC-режим в браузере не подвержен UDP/QUIC-проблеме нативного приложения (Chromium не использует QUIC через PAC-прокси, автоматически откатывается на TCP)`
 
 
 
