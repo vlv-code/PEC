@@ -72,6 +72,12 @@ Before starting work, every agent MUST review the active task list and, if neces
   - fix_scope: No code. Ops: install corp CA on the Linux host (commands delivered). Optional docs tail: 'Linux workstation onboarding' section in deployment guide
   - target_role: agent-meta-guardian
   - evidence [vlv-code/PEC::zcode::zc-main::agent-intake-dispatcher @ 2026-12-09 07:23]: cmd=`Browser full restart after CA install (system trust-source anchors + trust extract-compat, Omarchy/Arch)` | observed=`RESOLVED: 'Enrolled unique per-instance authorization token' → 'Sync successful: profile=1, mode=pac' → PAC 145834 bytes applied → 'Proxy verified: mode=pac_script, control=controlled_by_this_extension (active)'; instance inst_chrome_mxfrtgl7_ktiv37v9 enrolled. Инцидент закрыт: env-config (corp CA in Linux trust store + browser restart), код не менялся. Наблюдение для флота: PAC-режим в браузере не подвержен UDP/QUIC-проблеме нативного приложения (Chromium не использует QUIC через PAC-прокси, автоматически откатывается на TCP)`
+- [?] PROBE [vlv-code/PEC::zcode::zc-main::agent-intake-dispatcher @ 2026-12-15 03:31] INC-APP401-014: <ws-ip-2>: APP-SYNC 401 каждые 15-30с (вечно), EXT-SYNC с того же IP = 200; машина переустанавливалась (inst_mvomzujk→inst_mvp2218w, v=0.0.0.0 fresh install)
+  - revisions: 1
+  - hypothesis [1]: Переустановка потеряла/сменила per-instance token при живом tokenHash на сервере → ветки :89 (no token) или :96 (invalid token); при ротации EXT_SHARED_TOKEN была бы ветка :111, но <TEST-HOST> (.198) синкается OK — ротации не было
+  - discriminator [1]: GET /api/app/instances — инстанс .14: enrolled? revoked? + тело 401-ответа (app его не логирует)
+  - evidence [vlv-code/PEC::zcode::zc-main::agent-intake-dispatcher @ 2026-12-15 03:31]: cmd=`appSyncRoutes.ts:60-111 (decision tree) + instancesRoutes.ts:209-218 (revoke semantics)` | observed=`4 причины 401 (тело ответа их различает, логи — нет): (1) 'Instance revoked' :83 — auto-recovery требует revokedReason!=manual + fleet-token + тот же user + AD-allowed; (2) 'Instance already enrolled, X-Instance-Token required' :89; (3) 'Invalid instance token' :96 — hash mismatch (класс переустановки); (4) 'Invalid fleet token' :111. ЛОВУШКА: revoke из панели ставит revokedReason='manual' → auto-recovery ЗАБЛОКИРОВАН навсегда; правильный re-pair = DELETE инстанса → meta исчезает → fleet-token ветка → shouldEnroll → свежая пара`
+
 
 
 
