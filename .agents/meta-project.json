@@ -7,6 +7,8 @@
     "collaboration_model": "specialized_swarm",
     "verification_policy": "strict_independent",
     "delegation_level": "controlled",
+    "subagents": "enabled",
+    "handoff_relay": "enabled",
     "constraints": [
       "zero_dependency_core",
       "fail_closed_boundaries",

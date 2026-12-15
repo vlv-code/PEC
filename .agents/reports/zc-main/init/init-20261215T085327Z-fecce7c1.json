@@ -1,0 +1,143 @@
+{
+  "schema_version": "1.0.0",
+  "report_type": "init",
+  "project_id": "vlv-code/PEC",
+  "installation_id": "zc-main",
+  "harness_id": "zcode",
+  "actor_id": "vlv-code/PEC::zcode::zc-main::agent-intake-dispatcher",
+  "run_id": "init-20261215T085327Z-fecce7c1",
+  "created_at": "2026-12-15T08:53:27Z",
+  "status": "completed",
+  "git_state": {
+    "commit_sha": "be8214d3b0147b1ca099c5379a1cfbb63d16c809",
+    "branch": "main",
+    "is_clean": false,
+    "modified_files": [
+      ".agents/meta-project.json",
+      ".agents/project_knowledge/observations.md",
+      ".agents/project_knowledge/tasks.md",
+      ".agents/team/agent-intake-dispatcher/profile.md",
+      "client/Windows/gui/ui/pec_sync.h",
+      "client/Windows/tests/test_pec_sync_headers.c",
+      "test/appSyncReenroll.test.ts"
+    ],
+    "git_state_error": null
+  },
+  "input_fingerprints": {
+    ".agents/meta-project.json": "04cbc7020c6012fd7ec2f1b8552259a65f0df30ab2eda93dc189a893ee18d891",
+    ".agents/project_knowledge/boundaries.md": "64aeff4f0f683c1cd7fb8ef71527e344f7bfae8eb4d14103f6c838dd1dd813f5",
+    "AGENTS.md": "59fb4e70bdfb6da60daf1c2f5f9756ef08ca32abc98767ae3e3074cf40692f3d"
+  },
+  "references": {
+    "registry": ".agents/meta-project.json",
+    "passport": "AGENTS.md",
+    "boundaries": ".agents/project_knowledge/boundaries.md"
+  },
+  "scenario": {
+    "profile": "active_development",
+    "deployment_mode": "shared_repo",
+    "collaboration_model": "specialized_swarm",
+    "verification_policy": "strict_independent",
+    "delegation_level": "controlled",
+    "subagents": "enabled",
+    "handoff_relay": "enabled",
+    "constraints": [
+      "zero_dependency_core",
+      "fail_closed_boundaries",
+      "deterministic_extension_id",
+      "two_token_isolation"
+    ],
+    "unresolved_questions": []
+  },
+  "environment": {
+    "capabilities": {
+      "read_instructions": {
+        "status": "available",
+        "detail": "Root AGENTS.md and knowledge slices accessible"
+      },
+      "local_checks": {
+        "status": "available",
+        "detail": "check_boundaries.py and verify_identity.py present (framework scripts @ v1.0.0-beta.7, pin 94a1cfd)"
+      },
+      "skills": {
+        "status": "available",
+        "detail": "Local procedural skills deployed in .agents/skills/"
+      },
+      "roles": {
+        "status": "available",
+        "detail": "Active role profiles located and verified for installation 'zc-main' (7 roles)"
+      },
+      "hooks": {
+        "status": "available",
+        "detail": "Git pre-commit hook incorporates check_boundaries"
+      },
+      "native_sessions": {
+        "status": "available",
+        "detail": "zcode: ListProjects, ListModels, ListSessions, CreateSession, SendToSession, WaitSessions, ReadSession, InterruptSession; ListSessions exercised in this session (7 role chats live for project c15a424a-e5ad-42f3-aaef-b5a1bf74ce54)"
+      }
+    },
+    "constraints": [
+      "zero_dependency_core",
+      "fail_closed_boundaries",
+      "deterministic_extension_id",
+      "two_token_isolation"
+    ]
+  },
+  "components": {
+    "created": [],
+    "modified": [
+      ".agents/meta-project.json"
+    ],
+    "preserved": [
+      "AGENTS.md",
+      ".agents/project_knowledge/*",
+      ".agents/team/*",
+      ".agents/skills/*",
+      "scripts/*"
+    ]
+  },
+  "checks": [
+    {
+      "name": "inspect_meta_project",
+      "status": "pass",
+      "detail": "HEALTHY_REGISTERED; recommended_action pass_through; 0 missing; 0 conflicts; capabilities 5/5 available"
+    },
+    {
+      "name": "verify_identity",
+      "status": "pass",
+      "detail": "0 errors after the scenario write; actor vlv-code/PEC::zcode::zc-main::agent-intake-dispatcher admitted"
+    },
+    {
+      "name": "check_boundaries",
+      "status": "pass",
+      "detail": "working-tree diff vs HEAD: all files conform to allowed boundaries"
+    },
+    {
+      "name": "scenario_agreement",
+      "status": "pass",
+      "detail": "Repeat-run invariant: existing scenario reused without re-interview; new owner decisions 2026-12-15: subagents=enabled, handoff_relay=enabled"
+    },
+    {
+      "name": "relay_policy",
+      "status": "pass",
+      "detail": "handoff_channel.py doctor: Relay policy enabled (source: registry); dispatcher binding and interaction mode left to manage-meta-project"
+    },
+    {
+      "name": "pass_through_footprint",
+      "status": "pass",
+      "detail": "init-meta-project modified only .agents/meta-project.json (2 scenario keys) and wrote this report; other working-tree changes belong to concurrently running role sessions"
+    }
+  ],
+  "recommendations_for_manage": {
+    "suggested_roles": [],
+    "target_topology": "specialized_swarm (7 roles registered, 7 live chats); owner decides whether to keep it or take the default quad proposal under orchestrator-hosted",
+    "rationale": "Owner chose automatic handoff delivery (2026-12-15): dispatcher sends packets into role chats itself; peers exchange packets directly (chain). Costs stated: chain is faster and cheaper but less controllable; relay enabled as prerequisite.",
+    "dispatcher_binding": "orchestrator-hosted",
+    "interaction_mode": "chain"
+  },
+  "blockers_and_unresolved": [],
+  "next_step_readiness": {
+    "ready_for_manage": true,
+    "details": "Repeat-run init complete. Not yet set in the registry (owned by manage-meta-project): installations.zc-main.orchestration.dispatcher_binding=orchestrator-hosted and interaction_mode=chain."
+  }
+}
