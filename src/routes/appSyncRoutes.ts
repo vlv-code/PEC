@@ -27,6 +27,19 @@ import { resolveFleetTheme, resolveThemeSyncEnabled } from "../serverTheme.js";
 import { isNewerVersion } from "../utils/semver.js";
 import { getAppBuildInfoPath } from "../storage.js";
 
+/**
+ * APP-RECOVERY-DOMAIN-FIX: normalize a user identity to its bare SAM-name part.
+ * meta.domainUser carries the AD `DOMAIN\user` format (written by the AD sync)
+ * while the desktop app presents the bare SAM username from GetUserNameW.
+ * Comparing raw strings made every domain-joined reinstall fail the
+ * anti-spoofing and auto-recovery checks (INC-APP401-014).
+ */
+function bareName(user: string): string {
+  const trimmed = user.trim();
+  const backslashIdx = trimmed.lastIndexOf("\\");
+  return backslashIdx !== -1 ? trimmed.slice(backslashIdx + 1) : trimmed;
+}
+
 export function createAppSyncRouter(
   getFleetToken: () => string,
   getAdminToken?: () => string,
@@ -71,10 +84,13 @@ export function createAppSyncRouter(
         if (meta?.revoked) {
           const boundUser = meta.domainUser || meta.username;
           const presentedUser = typeof req.body?.username === "string" ? req.body.username.trim() : "";
+          // APP-RECOVERY-DOMAIN-FIX: meta.domainUser carries the AD `DOMAIN\user`
+          // format while the app presents the bare SAM username (GetUserNameW).
+          // Compare bare-name parts so domain-joined reinstalls can auto-recover.
           const canAutoRecover = Boolean(
             meta.revokedReason !== "manual" &&
             rawFleetToken && fleetExpected && timingSafeEqualString(rawFleetToken, fleetExpected) &&
-            boundUser && presentedUser && boundUser.toLowerCase() === presentedUser.toLowerCase() &&
+            boundUser && presentedUser && bareName(boundUser) === bareName(presentedUser) &&
             adSyncService.getConfig().enabled &&
             isDomainUserAllowed(boundUser)
           );
@@ -140,8 +156,10 @@ export function createAppSyncRouter(
       // Anti-spoofing check for desktop client:
       // Bind appInstanceId to the first registered username/domainUser.
       // Any attempt to switch username on an existing instance without admin reset is rejected.
+      // APP-RECOVERY-DOMAIN-FIX: compare bare-name parts — meta.domainUser carries the
+      // AD `DOMAIN\user` format while GetUserNameW presents the bare SAM username.
       const boundUser = existingMeta?.domainUser || existingMeta?.username;
-      if (cleanAppId && boundUser && cleanUsername && boundUser.toLowerCase() !== cleanUsername.toLowerCase()) {
+      if (cleanAppId && boundUser && cleanUsername && bareName(boundUser) !== bareName(cleanUsername)) {
         recordAudit({
           ip: clientIp,
           endpoint: "/api/app/sync",
