@@ -21,7 +21,12 @@
     "zc-main": {
       "harness_id": "zcode",
       "status": "active",
-      "description": "Primary ZCode environment (activated via init-meta-project Scenario 5 legacy adoption)"
+      "description": "Primary ZCode environment (activated via init-meta-project Scenario 5 legacy adoption)",
+      "orchestration": {
+        "native_orchestrator": true,
+        "dispatcher_binding": "orchestrator-hosted",
+        "interaction_mode": "chain"
+      }
     }
   },
   "roles": {

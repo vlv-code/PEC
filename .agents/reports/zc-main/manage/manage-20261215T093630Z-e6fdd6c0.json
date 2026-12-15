@@ -1,0 +1,212 @@
+{
+  "schema_version": "1.0.0",
+  "report_type": "manage",
+  "project_id": "vlv-code/PEC",
+  "installation_id": "zc-main",
+  "harness_id": "zcode",
+  "actor_id": "vlv-code/PEC::zcode::zc-main::agent-intake-dispatcher",
+  "run_id": "manage-20261215T093630Z-e6fdd6c0",
+  "init_run_id": "init-20261215T091955Z-081268cb",
+  "created_at": "2026-12-15T09:36:30Z",
+  "status": "completed",
+  "git_state": {
+    "commit_sha": "b636a39616690ec741f4c34b3528d536ecb9fbf3",
+    "branch": "main",
+    "is_clean": false,
+    "modified_files": [
+      ".agents/meta-project.json",
+      ".agents/reports/zc-main/init/latest.json",
+      "client/Windows/gui/ui/pec_sync.h",
+      ".agents/reports/zc-main/init/init-20261215T091955Z-081268cb.json",
+      "client/Windows/tests/test_pec_sync_headers.c",
+      "test/appSyncReenroll.test.ts"
+    ],
+    "git_state_error": null
+  },
+  "input_fingerprints": {
+    ".agents/meta-project.json": "237fa79744363f56f72da5d0439dd770a643a919201fcf17475590b0a8d26714",
+    ".agents/project_knowledge/boundaries.md": "64aeff4f0f683c1cd7fb8ef71527e344f7bfae8eb4d14103f6c838dd1dd813f5",
+    "AGENTS.md": "cb97f70d88c6a676e2a21862ad0dacd8ba6fd698a72cffd37036f4e4e2052137"
+  },
+  "scenario": {
+    "profile": "active_development",
+    "deployment_mode": "shared_repo",
+    "collaboration_model": "specialized_swarm",
+    "verification_policy": "strict_independent",
+    "delegation_level": "controlled",
+    "subagents": "enabled",
+    "handoff_relay": "enabled",
+    "constraints": [
+      "zero_dependency_core",
+      "fail_closed_boundaries",
+      "deterministic_extension_id",
+      "two_token_isolation"
+    ],
+    "unresolved_questions": []
+  },
+  "roles": {
+    "preserved": [
+      "agent-intake-dispatcher",
+      "agent-general-worker",
+      "agent-meta-guardian",
+      "agent-qa-engineer",
+      "agent-devops-infra",
+      "agent-security-auditor",
+      "agent-native-desktop"
+    ],
+    "created": [],
+    "adapted": [],
+    "archived": []
+  },
+  "bindings": {
+    "agent-intake-dispatcher": {
+      "zc-main": {
+        "actor_id": "vlv-code/PEC::zcode::zc-main::agent-intake-dispatcher",
+        "status": "active",
+        "profile_path": ".agents/team/agent-intake-dispatcher/profile.md"
+      }
+    },
+    "agent-general-worker": {
+      "zc-main": {
+        "actor_id": "vlv-code/PEC::zcode::zc-main::agent-general-worker",
+        "status": "active",
+        "profile_path": ".agents/team/agent-general-worker/profile.md"
+      }
+    },
+    "agent-meta-guardian": {
+      "zc-main": {
+        "actor_id": "vlv-code/PEC::zcode::zc-main::agent-meta-guardian",
+        "status": "active",
+        "profile_path": ".agents/team/agent-meta-guardian/profile.md"
+      }
+    },
+    "agent-qa-engineer": {
+      "zc-main": {
+        "actor_id": "vlv-code/PEC::zcode::zc-main::agent-qa-engineer",
+        "status": "active",
+        "profile_path": ".agents/team/agent-qa-engineer/profile.md"
+      }
+    },
+    "agent-devops-infra": {
+      "zc-main": {
+        "actor_id": "vlv-code/PEC::zcode::zc-main::agent-devops-infra",
+        "status": "active",
+        "profile_path": ".agents/team/agent-devops-infra/profile.md"
+      }
+    },
+    "agent-security-auditor": {
+      "zc-main": {
+        "actor_id": "vlv-code/PEC::zcode::zc-main::agent-security-auditor",
+        "status": "active",
+        "profile_path": ".agents/team/agent-security-auditor/profile.md"
+      }
+    },
+    "agent-native-desktop": {
+      "zc-main": {
+        "actor_id": "vlv-code/PEC::zcode::zc-main::agent-native-desktop",
+        "status": "active",
+        "profile_path": ".agents/team/agent-native-desktop/profile.md"
+      }
+    }
+  },
+  "changes": [
+    {
+      "kind": "set_orchestration",
+      "installation": "zc-main"
+    }
+  ],
+  "effective_capabilities": {
+    "team_readiness": "ready"
+  },
+  "checks": [
+    {
+      "name": "session_launch",
+      "status": "pass",
+      "detail": "7/7 role chats created by the managing agent, renamed '[mp:zc-main] <Role title>', awaited and read; every verdict line starts with 'ACTIVATED |' on attempt 1"
+    },
+    {
+      "name": "chain_capability",
+      "status": "pass",
+      "detail": "all 7 verdicts name SendToSession, OpenSession, WaitSessions, ReadSession; launch.interaction_mode=chain equals the effective registry mode"
+    },
+    {
+      "name": "stored_prompts",
+      "status": "pass",
+      "detail": "python scripts/sync_templates.py --check --prompts: 0 drift detected. 7 file(s) carry every template rule."
+    },
+    {
+      "name": "verify_identity",
+      "status": "pass",
+      "detail": "7/7 activation verdicts report identity=0 errors, state=HEALTHY_REGISTERED"
+    }
+  ],
+  "remaining_manual_actions": [
+    "Owner decision: the 7 unrecorded role chats from before the managed flow (including the previous dispatcher chat sess_271961bd-4644-4fc1-b79a-bc817d35dbe9) still exist; archive them - the recorded roster is the 7 chats titled '[mp:zc-main] <Role title>' listed in launch.roles",
+    "Entry point: send requests to the chat '[mp:zc-main] Dispatcher' (sess_03b52c69-e1a4-4953-a8f2-464f61014d9d); the previous dispatcher chat is to be retired by the owner",
+    "Meta commits are local on main; push to origin/main was not done (owner decides)"
+  ],
+  "launch": {
+    "binding": "orchestrator-hosted",
+    "interaction_mode": "chain",
+    "models": {
+      "agent-intake-dispatcher": "account:zai-individual-coding-plan/GLM-5.4$max",
+      "agent-general-worker": "new-provider/qwen3.8_BF16",
+      "agent-meta-guardian": "new-provider/qwen3.8_BF16",
+      "agent-qa-engineer": "new-provider/qwen3.8_BF16",
+      "agent-devops-infra": "new-provider/qwen3.8_BF16",
+      "agent-security-auditor": "new-provider/qwen3.8_BF16",
+      "agent-native-desktop": "new-provider/qwen3.8_BF16"
+    },
+    "roles": {
+      "agent-intake-dispatcher": {
+        "session_id": "sess_03b52c69-e1a4-4953-a8f2-464f61014d9d",
+        "model": "account:zai-individual-coding-plan/GLM-5.4$max",
+        "activation": "verified",
+        "attempts": 1,
+        "detail": "ACTIVATED | vlv-code/PEC::zcode::zc-main::agent-intake-dispatcher | identity=0 errors | state=HEALTHY_REGISTERED | session_tools=CreateSession,ForkSession,InterruptSession,OpenSession,ReadSession,SendToSession,WaitSessions,ListSessions,RenameSession,SetSessionArchived,SetSessionPinned,CronCreate,CronDelete,CronList,CronUpdate"
+      },
+      "agent-general-worker": {
+        "session_id": "sess_c86da8ad-3c9f-4c2c-92d7-5e39507d9cb9",
+        "model": "new-provider/qwen3.8_BF16",
+        "activation": "verified",
+        "attempts": 1,
+        "detail": "ACTIVATED | vlv-code/PEC::zcode::zc-main::agent-general-worker | identity=0 errors | state=HEALTHY_REGISTERED | session_tools=OpenSession,SendToSession,WaitSessions,ReadSession"
+      },
+      "agent-meta-guardian": {
+        "session_id": "sess_6c5b81d0-ab95-4bdd-bc9f-b03d836945ed",
+        "model": "new-provider/qwen3.8_BF16",
+        "activation": "verified",
+        "attempts": 1,
+        "detail": "ACTIVATED | vlv-code/PEC::zcode::zc-main::agent-meta-guardian | identity=0 errors | state=HEALTHY_REGISTERED | session_tools=OpenSession,ReadSession,SendToSession,WaitSessions"
+      },
+      "agent-qa-engineer": {
+        "session_id": "sess_6d05a28d-ea6b-4eca-8292-0884555c2197",
+        "model": "new-provider/qwen3.8_BF16",
+        "activation": "verified",
+        "attempts": 1,
+        "detail": "ACTIVATED | vlv-code/PEC::zcode::zc-main::agent-qa-engineer | identity=0 errors | state=HEALTHY_REGISTERED | session_tools=OpenSession,ReadSession,SendToSession,WaitSessions"
+      },
+      "agent-devops-infra": {
+        "session_id": "sess_45b0d4d2-468c-4b42-bd85-59df02f15906",
+        "model": "new-provider/qwen3.8_BF16",
+        "activation": "verified",
+        "attempts": 1,
+        "detail": "ACTIVATED | vlv-code/PEC::zcode::zc-main::agent-devops-infra | identity=0 errors | state=HEALTHY_REGISTERED | session_tools=SendToSession,OpenSession,WaitSessions,ReadSession"
+      },
+      "agent-security-auditor": {
+        "session_id": "sess_9fcea956-1a89-4376-9137-763ad01ec10b",
+        "model": "new-provider/qwen3.8_BF16",
+        "activation": "verified",
+        "attempts": 1,
+        "detail": "ACTIVATED | vlv-code/PEC::zcode::zc-main::agent-security-auditor | identity=0 errors | state=HEALTHY_REGISTERED | session_tools=SendToSession,OpenSession,WaitSessions,ReadSession"
+      },
+      "agent-native-desktop": {
+        "session_id": "sess_1b5649df-8353-4746-aa33-285dbf99f7f4",
+        "model": "new-provider/qwen3.8_BF16",
+        "activation": "verified",
+        "attempts": 1,
+        "detail": "ACTIVATED | vlv-code/PEC::zcode::zc-main::agent-native-desktop | identity=0 errors | state=HEALTHY_REGISTERED | session_tools=OpenSession,SendToSession,WaitSessions,ReadSession"
+      }
+    }
+  }
+}
