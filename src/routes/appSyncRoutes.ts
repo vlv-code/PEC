@@ -163,6 +163,7 @@ export function createAppSyncRouter(
         if (!effectiveUser) {
           if (adConfig.rejectUnknownUsers) {
             if (cleanAppId) {
+              logger.warn(`[appSync] 403 reason=ad-identity-required | ${authDiag} | effectiveUser=absent`);
               revokeInstanceToken(cleanAppId, "ad_killswitch");
             }
             return res.status(403).json({
@@ -172,6 +173,7 @@ export function createAppSyncRouter(
             });
           }
         } else if (!isDomainUserAllowed(effectiveUser)) {
+          logger.warn(`[appSync] 403 reason=ad-not-allowed user=${sanitizeSingleLine(effectiveUser)} | ${authDiag}`);
           if (cleanAppId) {
             revokeInstanceToken(cleanAppId, "ad_killswitch");
           }
