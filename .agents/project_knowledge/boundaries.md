@@ -28,6 +28,7 @@ This document defines agent freedom levels when modifying the repository using e
 - `.npmrc` — npm registry and proxy configuration (project-level override of global user config).
 - `package.json`, `package-lock.json`, `tsconfig.json`, `biome.json`, `.editorconfig`, `.gitattributes` — dependency manifests, compiler configurations, and repository hygiene rules.
 - `hooks/**` — meta-project framework hook integration for the agent harness (`dispatch.py` PreToolUse boundary gate + context injector, `hooks.json`, `install.py`); installed and version-pinned exclusively by the managed update engine (`scripts/update_meta_project.py`, framework-lock), never hand-edited.
+- `skills/**` (repo root) — beta.7 distribution location for framework skill `references/` documents (`skills/<skill>/references/*.md`); written ONLY by the managed update engine alongside the `.agents/skills/<skill>/SKILL.md` runtime copies — never hand-edited.
 
 ---
 
