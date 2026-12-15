@@ -58,6 +58,9 @@ export function createAppSyncRouter(
       const fleetExpected = getFleetToken();
       const adminExpected = getAdminToken?.();
 
+      // APP-SYNC-401-REASON: surface the auth decision inputs on every 401 so
+      // ops never has to guess which rejection branch fired.
+      const authDiag = `appId=${cleanAppId || "-"} x-instance-token=${rawInstanceToken ? `len=${rawInstanceToken.length}` : "absent"} x-fleet-token=${rawFleetToken ? `len=${rawFleetToken.length}` : "absent"}`;
       let authenticated = false;
       let shouldEnroll = false;
 
@@ -80,10 +83,12 @@ export function createAppSyncRouter(
             authenticated = true;
             shouldEnroll = true;
           } else {
+            logger.warn(`[appSync] 401 reason=revoked revokedReason=${meta.revokedReason ?? "unknown"} | ${authDiag}`);
             return res.status(401).json({ ok: false, error: "Unauthorized: Instance revoked" });
           }
         } else if (meta?.tokenHash) {
           if (!rawInstanceToken) {
+            logger.warn(`[appSync] 401 reason=enrolled-no-instance-token | ${authDiag}`);
             return res.status(401).json({
               ok: false,
               error: "Unauthorized: Instance already enrolled, X-Instance-Token required",
@@ -93,6 +98,7 @@ export function createAppSyncRouter(
           if (timingSafeEqualString(incomingHash, meta.tokenHash)) {
             authenticated = true;
           } else {
+            logger.warn(`[appSync] 401 reason=invalid-instance-token | ${authDiag}`);
             return res.status(401).json({ ok: false, error: "Unauthorized: Invalid instance token" });
           }
         } else {
@@ -108,6 +114,7 @@ export function createAppSyncRouter(
       }
 
       if (!authenticated) {
+        logger.warn(`[appSync] 401 reason=invalid-fleet-token | ${authDiag}`);
         return res.status(401).json({ ok: false, error: "Unauthorized: Invalid fleet token" });
       }
 
