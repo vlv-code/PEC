@@ -16,27 +16,35 @@ from typing import Any, Dict, List, Optional, Tuple
 
 try:  # shared helpers (ADR #22): package-style import (tests: from
     # scripts.verify_identity import ...)
-    from scripts._common import _error_envelope, detect_host_harness
+    from scripts._common import (
+        VALID_COLLABORATION_MODELS,
+        VALID_DELEGATION_LEVELS,
+        VALID_DEPLOYMENT_MODES,
+        VALID_DISPATCHER_BINDINGS,
+        VALID_INTERACTION_MODES,
+        VALID_SCENARIO_PROFILES,
+        VALID_SUBAGENT_POLICIES,
+        VALID_HANDOFF_RELAY_POLICIES,
+        VALID_VERIFICATION_POLICIES,
+        _error_envelope,
+        detect_host_harness,
+    )
 except ImportError:  # direct script execution: python scripts/verify_identity.py
-    from _common import _error_envelope, detect_host_harness
+    from _common import (
+        VALID_COLLABORATION_MODELS,
+        VALID_DELEGATION_LEVELS,
+        VALID_DEPLOYMENT_MODES,
+        VALID_DISPATCHER_BINDINGS,
+        VALID_INTERACTION_MODES,
+        VALID_SCENARIO_PROFILES,
+        VALID_SUBAGENT_POLICIES,
+        VALID_HANDOFF_RELAY_POLICIES,
+        VALID_VERIFICATION_POLICIES,
+        _error_envelope,
+        detect_host_harness,
+    )
 
 DEFAULT_REGISTRY_REL = Path(".agents/meta-project.json")
-
-VALID_SCENARIO_PROFILES = {
-    "active_development",
-    "maintenance",
-    "research",
-    "audit",
-    "documentation",
-}
-VALID_DEPLOYMENT_MODES = {"shared_repo", "local_overlay", "hybrid"}
-VALID_COLLABORATION_MODELS = {"solo", "duo", "triad", "specialized_swarm"}
-VALID_VERIFICATION_POLICIES = {
-    "self_check",
-    "duo_peer_review",
-    "strict_independent",
-}
-VALID_DELEGATION_LEVELS = {"strictly_manual", "controlled", "autonomous"}
 
 # Supported registry schema major.minor pairs (patch component is ignored:
 # patch releases are backwards compatible).
@@ -52,8 +60,11 @@ VALID_BINDING_STATUSES = {"planned", "active", "disabled", "archived"}
 # dispatcher runtime binding). The declaration is ADDITIVE under registry
 # schema 1.1.0 — the schema version is NOT bumped. An absent block or an
 # explicit null means "not declared" (equivalent to standalone).
-VALID_DISPATCHER_BINDINGS = ("standalone", "orchestrator-hosted")
-ORCHESTRATION_FIELDS = ("native_orchestrator", "dispatcher_binding")
+# VALID_DISPATCHER_BINDINGS is imported from scripts._common (single source
+# of truth, shared with the Wave S init-report recommendation). Wave U adds
+# the optional interaction_mode of the same block; VALID_INTERACTION_MODES
+# is single-sourced there too.
+ORCHESTRATION_FIELDS = ("native_orchestrator", "dispatcher_binding", "interaction_mode")
 
 
 def validate_orchestration_block(inst_id: str, block: Any) -> List[str]:
@@ -62,7 +73,8 @@ def validate_orchestration_block(inst_id: str, block: Any) -> List[str]:
 
         "orchestration": {
             "native_orchestrator": true,            # JSON boolean, optional
-            "dispatcher_binding": "orchestrator-hosted"  # optional
+            "dispatcher_binding": "orchestrator-hosted",  # optional
+            "interaction_mode": "route"             # optional (Wave U)
         }
 
     - native_orchestrator: the operator's declaration that this
@@ -73,6 +85,9 @@ def validate_orchestration_block(inst_id: str, block: Any) -> List[str]:
       subagents).
     - dispatcher_binding: how the agent-intake-dispatcher role is bound at
       runtime; absent means "standalone".
+    - interaction_mode: route or chain; absent means "route". Whether a
+      declared chain can actually run on this installation is resolved by
+      `resolve_interaction_mode`, not refused here.
     - "orchestrator-hosted" requires native_orchestrator = true in the same
       block (the dispatcher cannot be hosted by a harness without one).
 
@@ -86,7 +101,7 @@ def validate_orchestration_block(inst_id: str, block: Any) -> List[str]:
         errors.append(
             f"Installation '{inst_id}' orchestration carries unsupported "
             f"fields: {', '.join(sorted(unknown))} "
-            "(allowed: native_orchestrator, dispatcher_binding)"
+            f"(allowed: {', '.join(ORCHESTRATION_FIELDS)})"
         )
     native = block.get("native_orchestrator")
     if "native_orchestrator" in block and type(native) is not bool:
@@ -105,6 +120,12 @@ def validate_orchestration_block(inst_id: str, block: Any) -> List[str]:
         errors.append(
             f"Installation '{inst_id}' orchestration.dispatcher_binding "
             "'orchestrator-hosted' requires native_orchestrator = true"
+        )
+    mode = block.get("interaction_mode")
+    if "interaction_mode" in block and mode not in VALID_INTERACTION_MODES:
+        errors.append(
+            f"Installation '{inst_id}' orchestration.interaction_mode "
+            f"{mode!r} is unsupported (allowed: {', '.join(VALID_INTERACTION_MODES)})"
         )
     return errors
 
@@ -195,6 +216,18 @@ def validate_scenario_section(scenario: Any) -> List[str]:
             f"Invalid scenario delegation_level '{deleg}'. Allowed: {sorted(list(VALID_DELEGATION_LEVELS))}"
         )
 
+    subagents = scenario.get("subagents")
+    if subagents is not None and subagents not in VALID_SUBAGENT_POLICIES:
+        errors.append(
+            f"Invalid scenario subagents '{subagents}'. Allowed: {sorted(list(VALID_SUBAGENT_POLICIES))}"
+        )
+
+    handoff_relay = scenario.get("handoff_relay")
+    if handoff_relay is not None and handoff_relay not in VALID_HANDOFF_RELAY_POLICIES:
+        errors.append(
+            f"Invalid scenario handoff_relay '{handoff_relay}'. Allowed: {sorted(list(VALID_HANDOFF_RELAY_POLICIES))}"
+        )
+
     constraints = scenario.get("constraints")
     if constraints is not None and not isinstance(constraints, list):
         errors.append("Scenario 'constraints' must be a list")
@@ -205,6 +238,99 @@ def validate_scenario_section(scenario: Any) -> List[str]:
 
     return errors
 
+
+def resolve_subagent_policy(registry: Any) -> Dict[str, str]:
+    """Resolved transient-subagent policy: enabled only when the scenario
+    declares subagents = 'enabled'; anything else is disabled (fail-closed).
+
+    Returns:
+        {"policy": "enabled", "source": "registry"} when the scenario
+        declares "enabled";
+        {"policy": "disabled", "source": "registry"} when the scenario
+        declares "disabled";
+        {"policy": "disabled", "source": "default"} otherwise (absent key,
+        explicit null, missing scenario, non-dict scenario, None registry).
+    """
+    scenario: Any = None
+    if isinstance(registry, dict):
+        scenario = registry.get("scenario")
+    if isinstance(scenario, dict) and scenario.get("subagents") in VALID_SUBAGENT_POLICIES:
+        return {"policy": str(scenario["subagents"]), "source": "registry"}
+    return {"policy": "disabled", "source": "default"}
+
+
+def resolve_handoff_relay_policy(registry: Any) -> Dict[str, str]:
+    """Resolved handoff-relay policy of the `relay-handoff` skill (owner
+    decision 2026-12-01): enabled only when the scenario declares
+    handoff_relay = 'enabled'; anything else is disabled (fail-closed).
+    Same outcome shape as ``resolve_subagent_policy``.
+    """
+    scenario: Any = None
+    if isinstance(registry, dict):
+        scenario = registry.get("scenario")
+    if isinstance(scenario, dict) and scenario.get("handoff_relay") in VALID_HANDOFF_RELAY_POLICIES:
+        return {"policy": str(scenario["handoff_relay"]), "source": "registry"}
+    return {"policy": "disabled", "source": "default"}
+
+
+def resolve_interaction_mode(registry: Any, installation_id: str) -> Dict[str, str]:
+    """Resolved interaction mode of one installation (Wave U, rule T3).
+
+    ``chain`` only when the installation's orchestration block declares
+    ``interaction_mode: chain``, its ``dispatcher_binding`` is
+    ``orchestrator-hosted`` and the scenario declares ``handoff_relay:
+    enabled``. Anything else is ``route`` (fail-closed): an absent key, a
+    value that is not a mode, or a declaration that cannot run.
+
+    Returns:
+        {"mode": "chain", "source": "registry", "note": ""} for a chain
+        that can run;
+        {"mode": "route", "source": "registry", "note": ""} when route is
+        the declared mode;
+        {"mode": "route", "source": "default", "note": ""} when nothing is
+        declared (absent key, missing installation, non-dict registry);
+        {"mode": "route", "source": "fallback", "note": "<reason>"} when
+        chain is declared but cannot run on this installation.
+    """
+    block: Any = None
+    if isinstance(registry, dict):
+        installations = registry.get("installations")
+        installation = (
+            installations.get(installation_id)
+            if isinstance(installations, dict)
+            else None
+        )
+        if isinstance(installation, dict):
+            block = installation.get("orchestration")
+    if (
+        not isinstance(block, dict)
+        or block.get("interaction_mode") not in VALID_INTERACTION_MODES
+    ):
+        return {"mode": "route", "source": "default", "note": ""}
+    mode = str(block["interaction_mode"])
+    if mode != "chain":
+        return {"mode": mode, "source": "registry", "note": ""}
+    binding = block.get("dispatcher_binding")
+    if binding != "orchestrator-hosted":
+        return {
+            "mode": "route",
+            "source": "fallback",
+            "note": (
+                "interaction_mode 'chain' is ignored: installation "
+                f"'{installation_id}' dispatcher_binding is {binding!r}, "
+                "not 'orchestrator-hosted'"
+            ),
+        }
+    if resolve_handoff_relay_policy(registry)["policy"] != "enabled":
+        return {
+            "mode": "route",
+            "source": "fallback",
+            "note": (
+                "interaction_mode 'chain' is ignored: scenario handoff_relay "
+                "is not 'enabled'"
+            ),
+        }
+    return {"mode": "chain", "source": "registry", "note": ""}
 
 
 def parse_yaml_frontmatter(content: str) -> Dict[str, str]:
@@ -301,6 +427,13 @@ def validate_identity_registry(repo_root: Path) -> Tuple[bool, List[str]]:
         if inst_data.get("orchestration") is not None:
             errors.extend(
                 validate_orchestration_block(inst_id, inst_data.get("orchestration"))
+            )
+        # Wave L: optional per-installation collaboration_model override.
+        collab_model = inst_data.get("collaboration_model")
+        if collab_model is not None and collab_model not in VALID_COLLABORATION_MODELS:
+            errors.append(
+                f"Installation '{inst_id}' has unsupported collaboration_model '{collab_model}'. "
+                f"Allowed: {sorted(VALID_COLLABORATION_MODELS)}"
             )
 
     for role_id, role_data in roles.items():

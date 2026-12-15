@@ -12,6 +12,7 @@
   - **Evidence-First Triage & Probe Discipline:** label unverified causes `HYPOTHESIS`; treat any leading user premise as a testable hypothesis verified by a 1-step discriminator before answering; promote to fixes only with verified `evidence:` via `triage-incident`.
   - **Default Deny Boundaries:** Any directory not explicitly mapped in boundaries is strictly Red Zone.
   - **Default Closed Tooling:** Core framework and agents operate in a zero-dependency closed loop by default. External tools and third-party dependencies are permitted ONLY when explicitly declared (opt-in) in project specification or requested by user. Liability for external tool failures rests on the project/operator.
+  - **TDD-First:** Implementation work starts from a failing test: the contract is written RED before implementation code exists, adversarial cases ride the same phase, and GREEN is reached only by making the test pass - no implementation lands without a test that failed first. Docs-only and records work are exempt where no testable contract exists.
   - **Adversarial Testing Invariant:** When applying TDD, write negative/adversarial tests (boundary conditions, malformed input, failure modes) and confirm RED before writing implementation code to transition to GREEN.
   *(Any decisions contradicting these principles are prohibited)*
 
@@ -53,6 +54,8 @@ Before taking any action, the agent MUST consult the corresponding knowledge sli
 - `record-observation` — atomic logging of findings and quirks into `observations.md`.
 - `sync-architecture` — updating the component map and data flows in `architecture.md`.
 - `triage-incident` — split-runtime epistemic triage, probe discipline, and evidence-gated handoff.
+- `relay-handoff` — OPTIONAL (scenario `handoff_relay: enabled`): delivers a structured Handoff Packet into another role's session — instantly on a harness with a channel (Claude Code) or with native session tools (ZCode, `orchestrator-hosted`), at the next session start elsewhere.
+- `relaunch-team` — OPTIONAL (installation binding `orchestrator-hosted`): recreates the role chats that manage launched on this installation and records them in a new manage report; touches neither registry, passports, telemetry nor tasks.
 
 ### Skill Responsibility Boundaries (invariant):
 | Skill | Owns | Must NOT do |
@@ -71,7 +74,7 @@ Before taking any action, the agent MUST consult the corresponding knowledge sli
 ## 5. Local Verification Tooling & Autonomous Fallback
 If global agent skills (such as `python-pro` or Meta-Project skills) are unavailable in the host harness, the agent operates in **Base Fallback Mode** using zero-dependency Python 3.10+ stdlib utilities:
 - **Repository Inspection & Capability Audit:**
-  `python scripts/inspect_meta_project.py --json`
+  `python scripts/inspect_meta_project.py --harness auto --read-only --json`
 - **Role Identity & Binding Verification:**
   `python scripts/verify_identity.py --check`
 - **Boundary Gate & Responsibility Audit:**
@@ -82,16 +85,23 @@ If global agent skills (such as `python-pro` or Meta-Project skills) are unavail
   `python scripts/compact_memory.py --dry-run`
 - **Atomic Observation Logging:**
   `python scripts/record_obs.py --category <cat> --path <path> --issue <text> --solution <text>`
+- **Ledger Step Recording (task row + checkpoint + own telemetry row; fail-closed actor check):**
+  `python scripts/record_step.py --actor-id <actor_id> (--open|--done|--close <N>) --title <text> [--assignment <N>] [--goal <t> --next <t>] [--summary <t>]`
+- **Assignment Recording (dispatcher only; a new step row lands under the newest open Assignment):**
+  `python scripts/record_step.py --actor-id <dispatcher_id> (--assignment-open|--assignment-close <N>) --title <text> [--plan <t> --mode <route|chain>] [--summary <t>]`
+  `python scripts/record_step.py --actor-id <dispatcher_id> --assignment-mode <N> --mode <route|chain> --summary <t>` — changes the `mode:` line of an open Assignment
+- **Assignment Status Recount (`--dry-run` exits 2 while a `status:` line is stale):**
+  `python scripts/record_step.py --actor-id <actor_id> --assignment-recount [--dry-run]`
 - **Initialization & Management Report Audit:**
-  `python scripts/manage_reports.py [init|manage|latest|verify]`
+  `python scripts/manage_reports.py verify --report <path>`
 - **Epistemic Incident Triage:**
-  `python scripts/triage_incident.py [probe|record-evidence|promote|check-tasks|artifact]`
+  `python scripts/triage_incident.py [probe|record-evidence|promote|close-probe|check-tasks|artifact]`
 
 ### Read-Only Exploration Mode
 When tasked with code exploration, repository assessment, or architecture review without explicit instruction to implement changes:
 - Do NOT generate temporary files, `.lock` files, or intermediate scratchpads.
 - Do NOT add telemetry rows to role profiles or tasks to `tasks.md`.
-- Use `python scripts/inspect_meta_project.py --read-only --json` for safe discovery.
+- Use `python scripts/inspect_meta_project.py --harness auto --read-only --json` for safe discovery.
 
 ## 6. Base Working Protocol
 1. Verify against Section 1: ensure the planned solution does not contradict project principles and invariants.
@@ -100,15 +110,26 @@ When tasked with code exploration, repository assessment, or architecture review
 4. Changes must be minimally sufficient; refactoring of unrelated areas is prohibited; changes must be minimal in diff width, but maximal in root-cause depth.
 5. When encountering hidden environment quirks, record the fact via `record-observation` (or `scripts/record_obs.py`).
 
+**Decision-RTL (Architecturally Significant Changes Only):**
+When modifying project goals, North Stars, external dependencies, or component contracts (never for routine bugfixes), record a 5-field Decision-RTL in task/commit context:
+- `Goal:` Technical or architectural problem addressed.
+- `Affected North Stars:` Project invariants impacted.
+- `Rationale:` Why this solution was chosen over alternatives.
+- `Risks & Trade-offs:` New compromises or constraints introduced.
+- `Verification Result & Impact:` Verified empirical outcome and test evidence.
+
 **Execution Routes** (mode chosen by consequences and uncertainty; checks mandated by the agreed scenario are always preserved):
 - **short** — unambiguous local task: action → needed check → result (Read-Only Exploration Mode above is the canonical short route).
 - **normal** — several related changes with known contracts.
 - **extended** — migrations, ambiguous defects, architecture, protected components.
+- **Transient subagents** — a role's private assistants, allowed only when the scenario declares `subagents: enabled`; work moves between roles by the structured Handoff Packet only (see the `manage-meta-project` skill, Phase 2 "Dispatcher Runtime Binding").
+- **Interaction topology (`orchestrator-hosted` installations)** — handoffs between role chats follow the interaction mode of the task, read from the `mode:` line of its Assignment row: `route` (every hop mediated by the intake dispatcher) or `chain` (recorded roster peers exchange Handoff Packets directly, the dispatcher at the intake and the egress); see `skills/relay-handoff/references/chain-protocol.md`.
 
 ## 7. Project Agent Team & Multi-Harness Identity
 Project roles and multi-harness bindings are authoritative in `.agents/meta-project.json`.
 - **Identity Determination Protocol:** Every agent operating in the repository must resolve its qualified `actor_id` (`<project_id>::<harness_id>::<installation_id>::<role_id>`) from `.agents/meta-project.json` using `scripts/verify_identity.py`.
 - **Invariance of Identity:** Reading another role's passport (`profile.md`) or private workspace (`notes.md`) does NOT alter the active actor's identity. If identity cannot be verified, the agent must fail closed and report an unresolved identity.
+- **Launched Role Chats (`orchestrator-hosted`):** a role may run in a chat that `manage-meta-project` launched and recorded in the latest manage report's `launch` section; its identity is the `ACTIVATED | <actor_id> | ...` verdict line recorded at launch, never a chat title, and session tools stay with the intake dispatcher except the four session tools a role chat may call toward its roster peers under `chain`.
 - **Active Team Roster:**
 {{TEAM_ROSTER}}
 

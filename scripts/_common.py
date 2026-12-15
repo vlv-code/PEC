@@ -93,6 +93,61 @@ def detect_host_harness(env: Optional[Dict[str, str]] = None) -> Optional[str]:
     return None
 
 
+# ---------------------------------------------------------------------------
+# Scenario validation tables — SINGLE SOURCE OF TRUTH.
+#
+# The six canonical scenario tables (profiles, deployment modes,
+# collaboration models, verification policies, delegation levels, subagent
+# policies). They used to be defined twice — in scripts/verify_identity.py
+# AND scripts/_report_models.py — a latent drift exactly like the stale
+# second host-harness table Wave J had to remove (see above). IMPORT them;
+# never redefine a second copy:
+
+VALID_SCENARIO_PROFILES = {
+    "active_development",
+    "maintenance",
+    "research",
+    "audit",
+    "documentation",
+}
+VALID_DEPLOYMENT_MODES = {"shared_repo", "local_overlay", "hybrid"}
+VALID_COLLABORATION_MODELS = {"solo", "duo", "triad", "quad", "specialized_swarm"}
+VALID_VERIFICATION_POLICIES = {
+    "self_check",
+    "duo_peer_review",
+    "strict_independent",
+}
+VALID_DELEGATION_LEVELS = {"strictly_manual", "controlled", "autonomous"}
+
+# Owner decision 2026-11-30 (GitHub issue #3): transient subagents are a
+# project-level opt-in declared once in the scenario block and a role-private
+# tool afterwards. Fail-closed: absent key / explicit null = not declared =
+# disabled.
+VALID_SUBAGENT_POLICIES = ("enabled", "disabled")
+
+# Owner decision 2026-12-01: the handoff relay skill is opt-in per project.
+# Fail-closed: absent key / explicit null = not declared = disabled.
+VALID_HANDOFF_RELAY_POLICIES = ("enabled", "disabled")
+
+# Wave J: dispatcher runtime binding per installation (registry block
+# `installations.<id>.orchestration`). Wave S moved it here because the init
+# report recommends the same value (`recommendations_for_manage.dispatcher_binding`).
+# IMPORT it; never redefine a second copy.
+VALID_DISPATCHER_BINDINGS = ("standalone", "orchestrator-hosted")
+
+# Wave U: interaction mode of an installation — the registry block
+# `installations.<id>.orchestration.interaction_mode`, the init-report
+# recommendation of the same name and the launch echo of a manage report.
+# Fail-closed: an absent key = not declared = route. IMPORT it; never
+# redefine a second copy.
+VALID_INTERACTION_MODES = ("route", "chain")
+
+# Ledger stage 2 (2026-12-10): the role that writes an Assignment into
+# tasks.md (scripts/record_step.py) is the role an escalation addresses
+# (scripts/handoff_channel.py). IMPORT it; never redefine a second copy.
+DISPATCHER_ROLE_ID = "agent-intake-dispatcher"
+
+
 def _error_envelope(
     code: str,
     file: str,
@@ -120,3 +175,22 @@ def _utc_now_iso() -> str:
     return datetime.datetime.now(datetime.timezone.utc).strftime(
         "%Y-%m-%dT%H:%M:%SZ"
     )
+
+
+def _local_now_hm() -> str:
+    """Author stamp of a ledger row: local time ``YYYY-MM-DD HH:MM``.
+
+    One clock for every tool that writes ``tasks.md`` (ADR #22 single
+    source): the step and Assignment rows of ``record_step.py``, and the
+    probe, evidence, fix and closure rows of ``triage_incident.py``. Ledger
+    engine polish II (2026-12-13): local, because the ledger reads on the
+    clock of its authors - the step rows, the Assignment rows, the telemetry
+    rows and the observation dates were always local, and two clocks in one
+    file made the order of events lie (an evidence note stamped in UTC read
+    as if it had been written before the step that had ordered its
+    recording). Rows the triage tool wrote before that date keep their UTC
+    stamps: nothing re-stamps a written row.
+    Machine time stays UTC where the format says so - ``_utc_now_iso``, the
+    ``mtime_utc`` of an artifact clause, the ``created_at`` of a packet.
+    """
+    return datetime.datetime.now().strftime("%Y-%m-%d %H:%M")

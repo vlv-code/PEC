@@ -66,7 +66,7 @@ Identity-less repositories — `.agents/meta-project.json` with `roles: {}` — 
 
 Before defining or modifying roles, inspect initialization results and repository markers:
 
-0. **Deterministic Survey & Init Report Intake:** run `python scripts/inspect_meta_project.py --json`; ingest the latest init report for the target installation (`python scripts/manage_reports.py latest --installation <installation_id> --type init --json`).
+0. **Deterministic Survey & Init Report Intake:** runtime scripts resolve via SCRIPT_ROOT precedence (see `init-meta-project`); run `python <SCRIPT_ROOT>/inspect_meta_project.py --json`; ingest the latest init report for the target installation (`python <SCRIPT_ROOT>/manage_reports.py latest --installation <installation_id> --type init --json`).
    - Validate schema version compatibility, matching `project_id` and target `installation_id`.
    - **Fail-Closed Block:** if the init report is missing, or its status is `awaiting_decision` or `blocked`, **HALT**. Do not plan or deploy the team; report the pending decisions or blockers to the user.
    - **Machine-Enforced Intake:** admission is executed by the engine, not by agent judgment. Team changes are recorded via `python scripts/manage_reports.py manage --action create ...`, which runs fail-closed intake (`evaluate_manage_intake`: local-registry project/installation/harness match, admitted actor, existing init run, completed + ready status, fresh input fingerprints). Hand-assembled manage reports are prohibited; a refused intake must be resolved (fresh init run), never bypassed.
@@ -91,13 +91,14 @@ Team composition is determined by the agreed **`scenario`** and technology stack
 - **`documentation` or `research` profile:** deploy a **Solo Executor** (`agent-general-worker` or standalone role) with documentation/research stack skills — no unnecessary multi-agent handoff overhead.
 - **`maintenance` or compact repository (<3–5k lines, Tier 0):** deploy the **Micro-Mini Duo** (`agent-dev-lead` + `agent-quality-guardian` / `agent-inspector-guardian`) for streamlined 2-stage handoff (`Developer ➔ Inspector/Guardian`).
 - **`active_development` with `strict_independent` verification:** deploy the **Canonical Compact Trio** (`agent-dev-lead` + `agent-quality-guardian` + `agent-github-steward`) ensuring distinct separation of development, quality verification, and release/CI governance.
+- **`quad` agreed, or `orchestrator-hosted` chosen at init:** deploy the **Canonical Quad** — the Canonical Compact Trio plus `agent-intake-dispatcher`; `resolve_team_topology` returns the four roles.
 - **Microservices / Multi-stack / Enterprise (>50k lines or polyglot):** deploy a **Specialized Team** (3–6+ roles) tailored to isolated subsystems.
 
 #### 2. Action Differentiation (The 5 Operations)
 When orchestrating the team, `manage-meta-project` must distinguish and explicitly report:
 1. **Preserve existing team:** if active roles match the scenario and target installation, perform a no-op (zero churn).
-2. **Adjust duties:** update system prompts or boundary assignments without destroying private notes (`notes.md`).
-3. **Add missing role:** scaffold only newly required role profiles.
+2. **Adjust duties & deconflict triggers:** scan active roles on target installation via `detect_role_duty_conflicts` (`deconflict`); identify overlapping triggers and formulate reconciliation delta without corrupting `notes.md` or telemetry.
+3. **Add missing role:** scaffold newly required role profiles; run duty deconfliction against existing roles.
 4. **Connect existing roles to new harness:** add bindings in `.agents/meta-project.json` for a new harness installation without duplicating profiles or overwriting active bindings.
 5. **Archive unused role:** move obsolete roles to `.agents/team/archive/<role_id>/` strictly after verifying that NO other installation references them.
 
@@ -109,29 +110,22 @@ When orchestrating the team, `manage-meta-project` must distinguish and explicit
 | Binding | Harness | Executor | How work reaches other roles |
 | :--- | :--- | :--- | :--- |
 | `standalone` (default) | no native orchestrator | a dedicated role session loaded from the dispatcher passport | user-mediated handoff packages only (rule 2) |
-| `orchestrator-hosted` | native orchestrator available | that orchestrator, loaded with the same dispatcher passport | by the agreed `delegation_level`: `strictly_manual` — handoff packages through the user; `controlled` — one approved delegation plan per batch, then the orchestrator dispatches; `autonomous` — the orchestrator dispatches directly |
+| `orchestrator-hosted` | native orchestrator available | that orchestrator, loaded with the same dispatcher passport | by the agreed `delegation_level`: `strictly_manual` — handoff packages through the user; `controlled` — one approved delegation plan per batch; `autonomous` — no prior approval. In every case work for another role travels by the handoff package (rule 2): the orchestrator's subagents serve the dispatcher's own duties and never execute another role's work |
 
-The binding is established per installation in Phase 4 — stated by the user or observed in the acting agent's own session — and recorded in the registry (`installations.<id>.orchestration`: `native_orchestrator`, `dispatcher_binding` — `orchestrator-hosted` requires `native_orchestrator: true`), declared in the manage report (`changes[]`: `set_orchestration`) and annotated on the Section 7 roster line; it is never inferred from the harness name, environment variables or another installation's records. Unknown or absent orchestrator means `standalone`, which works on every harness. Transient subagents (rule 7) stay allowed under every binding.
+The binding is established per installation in Phase 4 — stated by the user or observed in the acting agent's own session — and recorded in the registry (`installations.<id>.orchestration`: `native_orchestrator`, `dispatcher_binding` — `orchestrator-hosted` requires `native_orchestrator: true`), declared in the manage report (`changes[]`: `set_orchestration`) and annotated on the Section 7 roster line; it is never inferred from the harness name, environment variables or another installation's records. Unknown or absent orchestrator means `standalone`, which works on every harness. Transient subagents (rule 7) are each role's private assistants and are allowed only when the scenario declares `subagents: enabled`, under every binding.
 
 #### 3. Open Competency Catalog (Role Matrix)
 > [!IMPORTANT]
-> The catalog below is an **Open Competency Catalog**, not an immutable closed enum. Agents have full autonomy to synthesize combined roles or invent custom, domain-specific roles (e.g., `agent-solana-smart-contracts`, `agent-3d-designer`, `agent-data-pipeline`) matching the repository's real architecture.
+> The catalog is an **Open Competency Catalog**, not an immutable closed enum. Agents have full autonomy to synthesize combined roles or invent custom, domain-specific roles matching the repository's real architecture. Detailed role definitions and matrices are progressively disclosed via `references/`.
 
-| Role | Deploy when (repository markers) | Stack skills | Red-zone defaults (never autonomous) |
+| Phase | Reference file | Content / Purpose | On `MISSING_RESOURCE` Fallback |
 | :--- | :--- | :--- | :--- |
-| `agent-general-worker` | Any project — fundamental default role | `clean-code`, `code-reviewer`, `systematic-debugging` + stack skills | destructive actions; specialized domain modules without Handoff |
-| `agent-intake-dispatcher` | Any project with 2+ roles; executed by a role session or by the harness's native orchestrator (binding above) | `prompt-engineering`, `brainstorming`, `triage-incident` | direct modification of project source code; speculative fix prompts on unverified hypotheses |
-| `agent-meta-guardian` | `meta-project` structure present | `clean-code`, `code-reviewer` | deleting the knowledge base without user confirmation |
-| `agent-consensus-judge` | Contested decisions | `architecture-decision-records`, `api-design-principles` | decisions without empirical evidence |
-| `agent-deep-auditor` | Mature codebase (>500 lines) | `systematic-debugging`, `code-reviewer` | destructive refactorings, autonomous file deletion |
-| `agent-product-roaster` | Product services, startups | `search_web`, `brainstorming` | changing business logic without specifications |
-| `agent-creative-director` | UI components, web, themes, icons | `image-generator`, `css-tokens` | replacing brand identity without confirmation |
-| `agent-ui-ux-engineer` | Frontend, bots, interfaces | `semantic-html`, `css-coder`, `ui-ux-invariants` | removing confirmations for destructive actions |
-| `agent-legal-compliance` | `LICENSE`, public repositories | SPDX/SBOM audit | changing repository license |
-| `agent-github-steward` | `.github/`, git remotes | `github-management`, `github-actions-creator`, `clean-code`, `code-reviewer` | force-push, merging into main without review, modifying secrets |
-| `agent-devops-infra` | `Dockerfile`, `docker-compose*` | `docker-expert`, `kubernetes-architect`, `bash-linux` | production secrets, `.env*`, production k8s |
-| `agent-qa-engineer` | `tests/`, testing frameworks | `test-driven-development`, `verification-before-completion` | disabling tests in CI |
-| `agent-tech-writer` | `docs/`, OpenAPI, Swagger | `mermaid-diagram-specialist`, `openapi`, `google-style-guide` | publishing unreviewed docs |
+| Phase 2 (Planning) | `references/competencies.md` | Role catalogue, domain markers, stack skills, and red-zone boundaries | Use core generalist triad or query user for domain roles |
+| Phase 4 (Alignment) | `references/competencies.md` | Role descriptions and duty deconfliction guidelines | Propose minimal standard roles (`agent-dev-lead`, `agent-quality-guardian`) |
+| Other phases | None | Survey, report intake, and materialization are self-contained | Proceed with standard protocol |
+
+**Reference Loading Contract (`MISSING_RESOURCE`):**
+If `references/competencies.md` is absent or unreadable, emit `[MISSING_RESOURCE] references/competencies.md: reference file absent` and fallback gracefully to standard baseline roles (`agent-dev-lead`, `agent-quality-guardian`, `agent-github-steward`) or request explicit role requirements from the user. Never block execution if core principles suffice.
 
 #### 4. Execution Routing (delegation cost control)
 When a step can be delegated or mechanized, choose the route by task CERTAINTY — task CERTAINTY beats task size (a Red-Zone policy one-liner goes to a strong model; a batch of identical spec'd edits goes to a cheap executor):
@@ -139,7 +133,7 @@ When a step can be delegated or mechanized, choose the route by task CERTAINTY �
 | Route | Use when | Examples |
 | :--- | :--- | :--- |
 | **script** | Fully deterministic, mechanizable check or change | hashing, sync, link-check, template rollout |
-| **cheap subagent** | Identical spec'd edits; a small patch by exact spec; a draft test for a known repro (requires ready tests-as-spec) | batch rename by table, exact-diff apply |
+| **cheap subagent** | Only when the scenario declares `subagents: enabled`: identical spec'd edits; a small patch by exact spec; a draft test for a known repro (requires ready tests-as-spec) — at the owning role's discretion | batch rename by table, exact-diff apply |
 | **regular executor** | Local implementation with a clear contract | feature/script work inside an agreed boundary |
 | **strong model + independent verification** | Architecture, migrations, authority boundaries, ambiguous defects, Red-Zone policy one-liners | schema migration, boundary policy text, unclear defect |
 
@@ -161,10 +155,13 @@ If the `.agents/team/` directory already exists:
 
 Generate a concise advisory proposal for the user:
 1. **Detected markers:** list identified project components.
-2. **Recommended roles to enable:** baseline worker (`agent-general-worker`) + 2–4 most critical domain roles matching detected markers, with brief rationales.
-3. **Archive candidates:** (if inactive roles exist).
-4. **Approval prompt:** "Approve provisioning the following roles: [...]?"
-5. **Dispatcher binding** for the target installation — `standalone` or `orchestrator-hosted`; ask the user when the orchestrator availability is unknown, default `standalone`.
+2. **Recommended roles to enable:** baseline worker (`agent-general-worker`) + 2–4 critical domain roles with brief rationales.
+3. **Archive candidates & deconfliction:** list inactive roles; if trigger overlaps exist, list triggers to be pruned via deconfliction delta.
+4. **Cross-harness alignment (if asymmetry detected):** offer explicit user choice: `keep-as-is` (asymmetric per-harness roles) vs `mirror-to-harness` (symmetric bindings across all active installations).
+5. **Approval prompt:** "Approve provisioning the following roles: [...]?"
+6. **Dispatcher binding** for target installation — `standalone` or `orchestrator-hosted` (default `standalone`); under `orchestrator-hosted` the scenario must declare `handoff_relay: enabled` (the relay is off by default).
+7. **Model agreement** (`orchestrator-hosted` only): agree the role-to-model defaults once — build the role → model table from the host's live model list, propose one default per role, let the user edit and confirm. A disabled model is named, never substituted silently. Tell the user that the manage report will contain the model ids (provider and plan names).
+8. **Interaction mode** (`orchestrator-hosted` only): carry what init recorded as `recommendations_for_manage.interaction_mode` — `route` or `chain`, absent means `route` — and state the costs once as init did (route is slow and token-heavy; chain is fast, less controllable and cheaper); `chain` also needs `handoff_relay: enabled`. An installation that already runs changes its mode later through `set_orchestration` only.
 
 ---
 
@@ -175,10 +172,10 @@ After user confirmation, perform the production write (READ each resource exactl
 2. Register the role in `.agents/meta-project.json` under `roles.<role_id>`:
    - Configure bindings for the project's active installation (`<active_installation_id>` with `status: "active"` and `profile_path: ".agents/team/<role_id>/profile.md"`).
    - Configure planned bindings only for installations the user EXPLICITLY plans (`<planned_installation_id>` with `status: "planned"` and `profile_path: null`); omit when none exist. (`ag-main`/`zc-main` are Meta-Project's own values — examples, never defaults.)
-   - Derive the qualified `actor_id`: `<project_id>::<harness_id>::<installation_id>::<role_id>`. Record the agreed dispatcher binding under `installations.<installation_id>.orchestration` (`native_orchestrator`, `dispatcher_binding`) and declare it in the manage report (`changes[]`: `{"kind": "set_orchestration", "installation": "<installation_id>"}`); the intake gate refuses an undeclared orchestration change.
-3. Scaffold `.agents/team/<role_id>/profile.md` from `resources/profile.md`: fill in role ID, qualified `actor_id`, `harness_id`, `installation_id`, scope, invocation triggers, active skills, and boundary permissions; initialize the telemetry table with current date, initiator, and `actor_id`.
+   - Derive the qualified `actor_id`: `<project_id>::<harness_id>::<installation_id>::<role_id>`. Record the agreed dispatcher binding and interaction mode under `installations.<installation_id>.orchestration` (`native_orchestrator`, `dispatcher_binding`, `interaction_mode`) and declare it in the manage report (`changes[]`: `{"kind": "set_orchestration", "installation": "<installation_id>"}`); the intake gate refuses an undeclared orchestration change.
+3. Scaffold `.agents/team/<role_id>/profile.md` from `resources/profile.md` (fill ID, triggers, skills, boundary permissions, telemetry table) and apply deconfliction delta via `scripts/manage_reports.py deconflict --apply` to prune overlapping triggers from existing profiles without touching notes or telemetry.
 4. Create a private notes file `.agents/team/<role_id>/notes.md` from `resources/notes.md`.
-5. Generate the initial ready-to-use system prompt `.agents/team/<role_id>/system_prompt.md` from `resources/system_prompt.md`: populate role name, purpose, qualified `actor_id`, skill stack, and canonical boundary permissions (Green / Yellow / Red). Under `orchestrator-hosted`, append to every generated prompt one line: `Role-to-role dispatch follows the agreed delegation_level (dispatcher binding: orchestrator-hosted).`
+5. Generate the initial ready-to-use system prompt `.agents/team/<role_id>/system_prompt.md` from `resources/system_prompt.md`: populate role name, purpose, qualified `actor_id`, skill stack, and canonical boundary permissions (Green / Yellow / Red). The stored prompt stores no binding and no mode — the template's rule makes a chat read them at runtime — and a prompt that fell behind the template is repaired by `python scripts/sync_templates.py --write --prompts`, never by hand.
 6. Register roles in root `AGENTS.md` under the team section (Section 7 in the canonical passport):
    ```markdown
    ## 7. Project Agent Team & Multi-Harness Identity (.agents/team/)
@@ -190,12 +187,13 @@ After user confirmation, perform the production write (READ each resource exactl
    | :--- | :--- | :--- | :--- |
    | `agent-qa-engineer` | Testing & verification | `.agents/team/agent-qa-engineer/system_prompt.md` | "run tests", "verify validation" |
    ```
+8. **Launch (under `orchestrator-hosted`):** all role chats are created by the agent running manage, each through the shared procedure in `references/session-launch.md`; record the outcome in the report's `launch` section — `launch.interaction_mode` names the mode actually launched. In manual mode the Quick-Launch table above remains the hand-off.
 
 ---
 
 ### Phase 6: Manage Report Generation and Hand-off Verification
 
-Upon applying changes, record the management execution report:
+Upon applying changes, record the management execution report. **The report is created against a current init report.** When this operation changed an essential input other than the registry — the roster edit of Phase 5 step 6 always does — the intake refuses with `essential input changed since report: AGENTS.md`, committed or not. Resolve it the only admitted way: re-run `init-meta-project` (repeat run, zero scaffolding changes) AFTER the last passport edit, then create the manage report against that new `init_run_id`. The init-time registry must be committed for a declared registry delta to be verified; when it is not, the intake refuses with `not found in the git tree at report commit` — a commit is the user's word. Never assemble the report by hand.
 1. **Generate the manage report via the stdlib engine:**
    ```bash
    python scripts/manage_reports.py manage --action create \
@@ -206,7 +204,7 @@ Upon applying changes, record the management execution report:
    ```
    The report is written atomically to `.agents/reports/<installation_id>/manage/<manage_run_id>.json`, linking back to the source `init_run_id`.
 2. **Crucial Invariants of Team Orchestration:**
-   - **Profile Created ≠ Loaded by Harness:** creating `.agents/team/<role_id>/profile.md` does not mean the role is actively loaded or recognized by the agent harness. Under `orchestrator-hosted`, the dispatcher passport takes effect only after it is loaded into the orchestrator — list that load as a manual step until it is verified.
+   - **Profile Created ≠ Loaded by Harness:** creating `.agents/team/<role_id>/profile.md` does not mean the role is actively loaded or recognized by the agent harness. Under `orchestrator-hosted`, the dispatcher passport takes effect only after it is loaded into the orchestrator — list that load as a manual step until it is verified. Under `orchestrator-hosted` the report's `launch` section is that verification, and its verified dispatcher chat is the user's entry point.
    - **Execution Role Invariance:** completing `manage-meta-project` does NOT change the active agent's qualified identity (`actor_id`). The agent retains its qualified role identity and reports completion without mutating its session identity.
    - Output a concise human summary displaying preserved, created, and adapted roles, bindings, and remaining manual steps.
 
@@ -225,12 +223,12 @@ Every team agent must adhere to core coordination principles:
    - Recommended prompt for agent-B: <ready-to-use prompt text>
    ```
    When handing off mid-task, first record a `- [>]` checkpoint per tasks.md rules, so the receiving agent resumes from the last `- [>]` entry instead of re-reading the whole slice.
-   Under the `orchestrator-hosted` dispatcher binding, role-to-role dispatch follows the agreed `delegation_level` (Phase 2); the checkpoint rule above still applies. For unverified cross-domain defects, emit a **Probe Bundle** (`mode: investigate`) via `scripts/triage_incident.py` instead of speculative fix instructions.
+   Under the `orchestrator-hosted` dispatcher binding, `delegation_level` (Phase 2) decides only whether the dispatcher needs prior approval for its own delegation plan; work for another role always travels by the handoff package above and is never launched as a transient subagent; the checkpoint rule above still applies. For unverified cross-domain defects, emit a **Probe Bundle** (`mode: investigate`) via `scripts/triage_incident.py` instead of speculative fix instructions.
 3. **Handoff Chain Limit:** maximum of 2 consecutive handoffs (hops = 2). On the 3rd step, control must return to the human.
 4. **Shared File Annotations Sanctity:** prohibited from editing others' notes in `tasks.md`, `observations.md`, and `architecture.md`; only own status/tasks can be updated. On conflict, present a clear description of the trade-off to the user.
 5. **Exclusive Ownership of `notes.md`:** only the role owner can modify `.agents/team/<role>/notes.md`.
 6. **Evidence-Based Arbitration:** `agent-consensus-judge` issues verdicts strictly based on test results, benchmark measurements, and official specifications.
-7. **Parallel Subagent Delegation (`dispatching-parallel-agents`):** when handling repetitive, parallel, or multi-directory batch workloads (e.g. multi-file migrations, generating multiple test suites, bulk linting/audits), primary agents MUST invoke the skill `dispatching-parallel-agents`. The parent agent partitions the workload across transient subagents by non-overlapping directories or tasks, passing down project invariants from `AGENTS.md` and role boundaries. The parent coordinates completion, runs integrity tests, and returns a consolidated report to the user without burdening the human with intermediate subagent handoffs.
+7. **Parallel Subagent Delegation (`dispatching-parallel-agents`):** transient subagents are each role's private assistants, allowed only when the scenario declares `subagents: enabled` (not declared means disabled). The role decides when they are faster or more effective and uses them within its own authority: an assistant never edits outside the role's zones and never receives another role's work. The role passes down the task, its file scope and the zone lines that apply to those files; it reviews the result, runs its own gates and records the task itself, noting how many assistants it used.
 8. **Circuit Breaker & Flow Tracing:** repeatedly failing edits targeting one defect, contradictory evidence against the working hypothesis, or new regressions in adjacent code are a semantic signal to STOP editing, audit Error-Path and Fallback-Masking paths, and trace the full data path (origin ➔ transport ➔ persistence ➔ consumer) before the next diff. A normal iterative TDD loop is NOT a violation.
 9. **Target State Audit:** before modifying non-trivial modules in Yellow or Red zones, determine: Single Source of Truth (authoritative state owner), Persistence & Cache (disk, memory, `%APPDATA%`, registry and invalidation), and Contract Duplication (mirrored logic across languages/clients).
 10. **Toolchain Handoff Tripwire:** if an error originates from an unspecialized toolchain (e.g., MinGW, cross-compiler, WiX, Docker, kernel build pipelines) belonging to another role, do not attempt heuristic patching or issue speculative `FIX` prompts — immediately emit a structured Probe Bundle (`mode: investigate`) via `triage_incident.py`.

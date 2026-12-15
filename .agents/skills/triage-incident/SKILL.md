@@ -31,6 +31,7 @@ Autonomous triage protocol preventing premature dispatch, speculative task churn
    ```bash
    python scripts/triage_incident.py check-tasks --tasks .agents/project_knowledge/tasks.md --json
    ```
+   The same command also reports telemetry-silent roles — roles with completed task steps dated after their profile's last telemetry row — so unrecorded task closeouts surface during triage. The audit classifies by form, never by a mention: a `PROBE` or `FIX` row, a question-mark row, a hypothesis line, or a title that claims a root cause or a proof is an item — a step row that merely names a diagnostic id is never one; the SessionStart banner and the pre-compact advisory read the same classification.
 2. Verify specialization (`Toolchain Handoff Tripwire`): if the failure lies in a foreign/external toolchain outside your role's Connected Skills Stack, restrict your work to `mode: investigate` (`Probe Bundle`: symptom + 1-step discriminator probes + refuting conditions — NEVER speculative fix code/prompts).
 3. Register the diagnostic probe FIRST (never `- [ ] FIX`):
    ```bash
@@ -73,3 +74,12 @@ python scripts/triage_incident.py promote --tasks .agents/project_knowledge/task
   --fix-scope "<minimal files>" --target-role <agent-role>
 ```
 *(Calling `promote` without recorded `evidence:` fails closed with `rc=1` and `[EVIDENCE_REQUIRED]`.)*
+
+### Phase 6: Closing a Verified Probe (`close-probe`)
+When the recorded evidence confirms a fact rather than a defect — a capability, a property of the environment — close the probe in place instead of promoting it: the row stays, its open mark becomes a closed mark, and the tool appends one closure line (conclusion, evidence reference, digest). Promote only what needs a fix.
+```bash
+python scripts/triage_incident.py close-probe --tasks .agents/project_knowledge/tasks.md \
+  --actor <actor_id> --id <INC-id> --conclusion "<confirmed fact>" \
+  --evidence-ref "<what proves it>" --artifact <path>
+```
+*(The verb fails closed with `rc=1` on a probe without evidence after its last hypothesis (`[EVIDENCE_REQUIRED]`), on a promoted `FIX` row, on a second close, and unless the closure rests on a digest the recorded evidence holds: `--artifact` is hashed now and must equal it, or `--sha256` names an artifact that is gone — exactly one of the two (`[EVIDENCE_MISMATCH]`).)*

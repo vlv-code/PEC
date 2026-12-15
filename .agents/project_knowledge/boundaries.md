@@ -27,6 +27,7 @@ This document defines agent freedom levels when modifying the repository using e
 - `.agents/**` — meta-project framework components: `.agents/meta-project.json` (identity registry), `.agents/skills/**`, `.agents/team/**` (role profiles; editing restricted to own role entries per tasks.md protocol), `.agents/reports/**`, `.agents/project_knowledge/**` slices except `boundaries.md` (Red Zone).
 - `.npmrc` — npm registry and proxy configuration (project-level override of global user config).
 - `package.json`, `package-lock.json`, `tsconfig.json`, `biome.json`, `.editorconfig`, `.gitattributes` — dependency manifests, compiler configurations, and repository hygiene rules.
+- `hooks/**` — meta-project framework hook integration for the agent harness (`dispatch.py` PreToolUse boundary gate + context injector, `hooks.json`, `install.py`); installed and version-pinned exclusively by the managed update engine (`scripts/update_meta_project.py`, framework-lock), never hand-edited.
 
 ---
 

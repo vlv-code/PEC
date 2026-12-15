@@ -30,6 +30,7 @@
     "collaboration_model": "triad",
     "verification_policy": "strict_independent",
     "delegation_level": "controlled",
+    "subagents": "enabled",
     "constraints": [
       "zero_dependency_core",
       "fail_closed_boundaries"

@@ -9,9 +9,20 @@ Enforces evidence-first triage mechanics in tasks.md and artifact inspection:
   - record-evidence : atomically attach verified `evidence:` + optional artifact hash
   - promote         : fail-closed gate requiring recorded `evidence:` before
                       promoting `- [?] PROBE` to `- [ ] FIX` and emitting a Handoff Packet
-  - check-tasks     : deterministic classification into verified_facts,
-                      unverified_hypotheses, and thrashing_ids
+  - close-probe     : close a verified `- [?] PROBE` in place (a confirmed
+                      fact, not a defect to fix) on an evidence anchor the
+                      row already holds; the mark and the closure line are
+                      written by the tool alone
+  - check-tasks     : deterministic classification by form (never by a
+                      mention of an id) into verified_facts,
+                      unverified_hypotheses, and thrashing_ids; also detects
+                      telemetry-silent roles (roles whose profile has completed
+                      task steps dated after the profile's last telemetry row)
   - artifact        : exact size_bytes, sha256, mtime_utc and IDENTICAL_BYTES/DIFFERS compare
+
+Every row a verb writes is stamped in local time `YYYY-MM-DD HH:MM`, on the
+one ledger clock of scripts/_common.py (ledger engine polish II, 2026-12-13);
+rows written before that date keep their UTC stamps.
 """
 
 from __future__ import annotations
@@ -27,12 +38,12 @@ import re
 import sys
 import tempfile
 import time
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 try:  # shared helpers (ADR #22): package-style import
-    from scripts._common import _error_envelope, _utc_now_iso
+    from scripts._common import _error_envelope, _local_now_hm
 except ImportError:  # direct script execution: python scripts/triage_incident.py
-    from _common import _error_envelope, _utc_now_iso
+    from _common import _error_envelope, _local_now_hm
 
 DEFAULT_TASKS_HEADER = (
     "# Current and Active Project Tasks\n\n"
@@ -55,6 +66,19 @@ _CLAIM_MARKER_RE = re.compile(
 _REVISIONS_SUB_RE = re.compile(r"^\s+-\s+revisions:\s*(\d+)\s*$")
 _HYPOTHESIS_SUB_RE = re.compile(r"^\s+-\s+hypothesis(?:\s*\[\d+\])?:\s*(.+)$")
 _EVIDENCE_SUB_RE = re.compile(r"^\s+-\s+evidence(?:\s*\[[^\]]*\])?:\s*(.+)$")
+# close-probe (ledger engine polish II): the evidence anchor of a closure is
+# the digest of an artifact clause of an evidence line, and the open mark of
+# a row is flipped in place.
+_SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+_EVIDENCE_SHA256_RE = re.compile(r"\bsha256=([0-9a-f]{64})\b")
+_OPEN_MARK_RE = re.compile(r"^(-\s+\[)\?(\])")
+# Owner decision 2026-11-30 (issue #3): a telemetry row of a role profile is
+# a table row whose first cell starts with an ISO date. The cell is written
+# both as "YYYY-MM-DD" and as "YYYY-MM-DD HH:MM" (71 of 167 rows of this
+# repository's passports), so only the date prefix is captured.
+_TELEMETRY_ROW_RE = re.compile(r"^\|\s*(\d{4}-\d{2}-\d{2})[^|]*\|")
+# Author stamp of a completed step line: "[<actor_id> @ YYYY-MM-DD HH:MM]".
+_STEP_STAMP_RE = re.compile(r"^\[([^@\]]+) @ (\d{4}-\d{2}-\d{2}) \d{2}:\d{2}\]")
 _INLINE_CODE_RE = re.compile(r"`[^`]*`")
 _FENCE_RE = re.compile(r"^\s*(?:```|~~~)")
 
@@ -240,6 +264,22 @@ def _validate_evidence_observed(observed: str, file_ref: str) -> str:
             "concrete command output, exit code, or measured artifact observation",
             f"placeholder --observed: {observed!r}",
             "capture real command output before recording evidence",
+        )
+    return cleaned
+
+
+def _validate_meaningful(value: str, field_name: str, file_ref: str) -> str:
+    """Sanitized single-line text that is neither empty nor a placeholder
+    (the placeholder rule of the evidence gate, for any field)."""
+    cleaned = _sanitize_text(value, field_name, file_ref)
+    if cleaned.strip().lower() in _PLACEHOLDER_VALUES:
+        raise TriageError(
+            "INVALID_INPUT",
+            file_ref,
+            f"--{field_name} cannot be an empty or placeholder value",
+            "concrete text, not a placeholder",
+            f"placeholder --{field_name}: {value!r}",
+            f"provide a concrete --{field_name}",
         )
     return cleaned
 
@@ -447,7 +487,18 @@ def _parse_task_blocks(content: str) -> List[Dict[str, Any]]:
 
 
 def _analyze_diagnostic_block(block: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-    """Inspect a parsed task block and return diagnostic info if it is an incident/probe item."""
+    """Inspect a parsed task block and return its diagnostic info when the
+    FORM of the row makes it a diagnostic item, else None.
+
+    The forms (ledger engine polish II, 2026-12-13): a PROBE or FIX row
+    (structured ``PROBE [stamp] ID: ...`` or leading text), a row marked
+    with a question mark, a hypothesis line, or a title that claims a root
+    cause or a proof. A row that merely names a diagnostic id is no item: the
+    id names a form row, it never makes one. An open unverified item is such
+    a row that still carries the question mark or whose last hypothesis has
+    no evidence after it; a PROBE closed by the tool with its evidence on
+    record is a verified fact, a probe closed by hand without evidence stays
+    an open item."""
     rest = block["rest"]
     status_char = block["status_char"]
     clean_rest = _strip_inline_code(rest)
@@ -463,22 +514,11 @@ def _analyze_diagnostic_block(block: Dict[str, Any]) -> Optional[Dict[str, Any]]
         if id_match:
             entry_id = id_match.group(1)
 
-    markers: List[str] = []
-    if status_char == "?":
-        markers.append("- [?]")
-    if entry_kind == "PROBE" or _LEADING_PROBE_FIX_TEXT_RE.match(clean_rest):
-        tag_m = _LEADING_PROBE_FIX_TEXT_RE.match(clean_rest)
-        if entry_kind == "PROBE" or (tag_m and tag_m.group(1) == "PROBE"):
-            markers.append("PROBE")
-        elif entry_kind == "FIX" or (tag_m and tag_m.group(1) == "FIX"):
-            markers.append("FIX")
-    if entry_id is not None:
-        markers.append(entry_id)
-    for cm in _CLAIM_MARKER_RE.findall(clean_rest):
-        markers.append(cm)
-
-    if not markers:
-        return None
+    # The PROBE or FIX form, structured or leading text: the rows a verb writes.
+    leading = _LEADING_PROBE_FIX_TEXT_RE.match(clean_rest)
+    form_kind = entry_kind or (leading.group(1) if leading else None)
+    question_mark = status_char == "?"
+    claims = _CLAIM_MARKER_RE.findall(clean_rest)
 
     declared_revs = 0
     hypotheses = 0
@@ -501,11 +541,26 @@ def _analyze_diagnostic_block(block: Dict[str, Any]) -> Optional[Dict[str, Any]]
             trailing_hypotheses = 0
             evidence_texts.append(em.group(1).strip())
 
+    if not (question_mark or form_kind or claims or hypotheses):
+        return None
+
+    markers: List[str] = []
+    if question_mark:
+        markers.append("- [?]")
+    if form_kind:
+        markers.append(form_kind)
+    if hypotheses:
+        markers.append("hypothesis")
+    if entry_id is not None:
+        markers.append(entry_id)
+    for cm in claims:
+        markers.append(cm)
+
     revisions = max(declared_revs, hypotheses)
     unverified_revs = (
         revisions if evidences == 0 else trailing_hypotheses
     )
-    has_active_evidence = evidences > 0 and trailing_hypotheses == 0
+    verified = evidences > 0 and trailing_hypotheses == 0
 
     return {
         "id": entry_id or f"line-{block['start'] + 1}",
@@ -513,15 +568,62 @@ def _analyze_diagnostic_block(block: Dict[str, Any]) -> Optional[Dict[str, Any]]
         "line": block["start"] + 1,
         "status": block["status"],
         "kind": entry_kind,
+        "form_kind": form_kind,
         "header": block["header"],
         "markers": sorted(set(markers)),
         "revisions": revisions,
         "evidence_count": evidences,
         "trailing_unverified_hypotheses": unverified_revs,
-        "verified": has_active_evidence,
+        "verified": verified,
+        "open_item": question_mark or not verified,
         "evidence_texts": evidence_texts,
         "block": block,
     }
+
+
+def classify_task_blocks(
+    content: str,
+) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """Every diagnostic item of a ledger text by form: its open unverified
+    items and its verified facts. The one classification behind check-tasks,
+    the SessionStart banner and the pre-compact advisory."""
+    open_items: List[Dict[str, Any]] = []
+    settled: List[Dict[str, Any]] = []
+    for b in _parse_task_blocks(content):
+        info = _analyze_diagnostic_block(b)
+        if info is None:
+            continue
+        (open_items if info["open_item"] else settled).append(info)
+    return open_items, settled
+
+
+def open_unverified_items(content: str) -> List[str]:
+    """The open unverified items of a ledger text, each named by its
+    diagnostic id or by its header. hooks/dispatch.py reads this: the banner
+    and the advisory never carry a classification loop of their own."""
+    open_items, _ = classify_task_blocks(content)
+    return [info["explicit_id"] or info["header"][:80] for info in open_items]
+
+
+def _find_entry(
+    blocks: List[Dict[str, Any]], entry_id: str
+) -> Optional[Dict[str, Any]]:
+    """The diagnostic entry a verb writes: the row of the PROBE or FIX form
+    that carries the id. A row that merely names the id is no entry, so a
+    step row above the probe never takes its evidence or its revision."""
+    for b in blocks:
+        info = _analyze_diagnostic_block(b)
+        if info and info["form_kind"] and info["explicit_id"] == entry_id:
+            return info
+    return None
+
+
+def _evidence_digests(evidence_texts: List[str]) -> set:
+    """Every artifact digest the evidence lines of a row carry."""
+    digests = set()
+    for text in evidence_texts:
+        digests.update(_EVIDENCE_SHA256_RE.findall(text))
+    return digests
 
 
 def _find_insertion_index(lines: List[str]) -> int:
@@ -533,12 +635,6 @@ def _find_insertion_index(lines: List[str]) -> int:
                 insert_at -= 1
             return insert_at
     return len(lines)
-
-
-def _format_now_hm() -> str:
-    # Derive YYYY-MM-DD HH:MM from ADR #22 _utc_now_iso so UTC helper stays single-sourced
-    iso = _utc_now_iso()
-    return iso[:10] + " " + iso[11:16]
 
 
 def cmd_probe(args: argparse.Namespace) -> int:
@@ -561,15 +657,9 @@ def cmd_probe(args: argparse.Namespace) -> int:
             if not content.strip():
                 content = DEFAULT_TASKS_HEADER
 
-        blocks = _parse_task_blocks(content)
-        matching: Optional[Dict[str, Any]] = None
-        for b in blocks:
-            info = _analyze_diagnostic_block(b)
-            if info and info["explicit_id"] == entry_id:
-                matching = info
-                break
+        matching = _find_entry(_parse_task_blocks(content), entry_id)
 
-        now_hm = _format_now_hm()
+        now_hm = _local_now_hm()
         lines = content.splitlines()
 
         if matching is not None:
@@ -656,13 +746,7 @@ def cmd_record_evidence(args: argparse.Namespace) -> int:
     lock_path = tasks_path.with_name(f"{tasks_path.name}.lock")
     with file_lock(lock_path, blocking=True, cleanup=True):
         content = _read_tasks_text(tasks_path)
-        blocks = _parse_task_blocks(content)
-        matching = None
-        for b in blocks:
-            info = _analyze_diagnostic_block(b)
-            if info and info["explicit_id"] == entry_id:
-                matching = info
-                break
+        matching = _find_entry(_parse_task_blocks(content), entry_id)
 
         if matching is None:
             raise TriageError(
@@ -674,7 +758,7 @@ def cmd_record_evidence(args: argparse.Namespace) -> int:
                 f"run 'triage_incident.py probe --id {entry_id} ...' first",
             )
 
-        now_hm = _format_now_hm()
+        now_hm = _local_now_hm()
         evidence_line = (
             f"  - evidence [{actor} @ {now_hm}]: cmd=`{command}` | observed=`{observed}`{artifact_clause}"
         )
@@ -701,13 +785,7 @@ def cmd_promote(args: argparse.Namespace) -> int:
     lock_path = tasks_path.with_name(f"{tasks_path.name}.lock")
     with file_lock(lock_path, blocking=True, cleanup=True):
         content = _read_tasks_text(tasks_path)
-        blocks = _parse_task_blocks(content)
-        matching = None
-        for b in blocks:
-            info = _analyze_diagnostic_block(b)
-            if info and info["explicit_id"] == entry_id:
-                matching = info
-                break
+        matching = _find_entry(_parse_task_blocks(content), entry_id)
 
         if matching is None:
             raise TriageError(
@@ -759,7 +837,7 @@ def cmd_promote(args: argparse.Namespace) -> int:
                 next_hint,
             )
 
-        now_hm = _format_now_hm()
+        now_hm = _local_now_hm()
         lines = content.splitlines()
         symptom_tail = ""
         m = _PROBE_OR_FIX_RE.match(b["rest"])
@@ -788,24 +866,290 @@ def cmd_promote(args: argparse.Namespace) -> int:
     return 0
 
 
+def _closure_anchor(
+    args: argparse.Namespace, repo_root: Optional[Path], file_ref: str
+) -> Tuple[str, str]:
+    """The digest a closure rests on and the artifact clause of its line:
+    ``--artifact`` hashed now, or ``--sha256`` when the artifact is gone.
+    Exactly one of the two."""
+    given = [flag for flag, value in (("--artifact", args.artifact), ("--sha256", args.sha256)) if value]
+    if len(given) != 1:
+        raise TriageError(
+            "INVALID_INPUT",
+            file_ref,
+            "close-probe takes exactly one evidence anchor",
+            "--artifact PATH or --sha256 <digest>",
+            f"given: {', '.join(given) if given else 'none'}",
+            "re-run with exactly one of --artifact and --sha256",
+        )
+    if args.artifact:
+        artifact_path = _resolve_safe_path(
+            args.artifact, repo_root, must_exist=True, missing_code="INVALID_ARTIFACT"
+        )
+        meta = _extract_artifact_meta(artifact_path)
+        return meta["sha256"], f" | artifact={meta['path']}"
+    digest = args.sha256
+    if not _SHA256_RE.match(digest):
+        raise TriageError(
+            "INVALID_INPUT",
+            file_ref,
+            "--sha256 must be 64 lowercase hex digits",
+            "the digest an artifact clause of the evidence of the row carries",
+            f"--sha256 {digest!r}",
+            "re-run with the digest record-evidence wrote, or with --artifact PATH",
+        )
+    return digest, ""
+
+
+def cmd_close_probe(args: argparse.Namespace) -> int:
+    """Close a verified PROBE in place: a confirmed fact, not a defect to fix
+    (ledger engine polish II). The row keeps its header and its lines; the
+    open mark becomes a closed mark and one closure line names the actor,
+    the conclusion, the evidence reference and the digest the close rests on.
+    Fail closed: no active evidence, a digest the evidence does not hold, a
+    promoted entry, a row already closed - nothing is written."""
+    repo_root = Path(args.repo_root).resolve() if args.repo_root else None
+    tasks_path = _resolve_safe_path(
+        args.tasks, repo_root, must_exist=True, missing_code="TASKS_NOT_FOUND"
+    )
+    entry_id = _validate_id(args.id, str(tasks_path))
+    actor = _validate_token(args.actor, "actor", str(tasks_path))
+    conclusion = _validate_meaningful(args.conclusion, "conclusion", str(tasks_path)).replace("`", "'")
+    evidence_ref = _validate_meaningful(args.evidence_ref, "evidence-ref", str(tasks_path)).replace("`", "'")
+    digest, artifact_clause = _closure_anchor(args, repo_root, str(tasks_path))
+
+    lock_path = tasks_path.with_name(f"{tasks_path.name}.lock")
+    with file_lock(lock_path, blocking=True, cleanup=True):
+        content = _read_tasks_text(tasks_path)
+        matching = _find_entry(_parse_task_blocks(content), entry_id)
+
+        if matching is None:
+            raise TriageError(
+                "TRIAGE_ID_NOT_FOUND",
+                str(tasks_path),
+                f"no PROBE entry '{entry_id}' to close",
+                f"an open - [?] PROBE entry for '{entry_id}'",
+                f"no row of the PROBE form carries '{entry_id}'",
+                "a row that merely names the id is no probe; register one with "
+                f"'triage_incident.py probe --id {entry_id} ...' first",
+            )
+        b = matching["block"]
+        if matching["kind"] == "FIX":
+            raise TriageError(
+                "INVALID_STATE",
+                str(tasks_path),
+                f"entry '{entry_id}' is promoted to FIX: a task to close, not a probe",
+                "an open - [?] PROBE entry",
+                f"the FIX form, status '{matching['status']}'",
+                "close the FIX as a task when its fix is done",
+            )
+        status_char = b["status_char"]
+        if status_char.lower() == "x":
+            raise TriageError(
+                "INVALID_STATE",
+                str(tasks_path),
+                f"probe '{entry_id}' is already closed",
+                "an open - [?] PROBE entry",
+                f"status '{matching['status']}'",
+                "the probe is closed; register a new ID for a new question",
+            )
+        if status_char != "?":
+            raise TriageError(
+                "INVALID_STATE",
+                str(tasks_path),
+                f"probe '{entry_id}' is not an open - [?] PROBE entry",
+                "status '- [?]'",
+                f"status '{matching['status']}'",
+                "check the row before closing it",
+            )
+
+        if not matching["verified"]:
+            if matching["evidence_count"] == 0:
+                msg = f"cannot close '{entry_id}' without recorded empirical evidence"
+                expected = "at least one verified '- evidence ...:' block"
+                actual = "0 recorded evidence entries"
+                next_hint = f"run the discriminator and log via 'triage_incident.py record-evidence --id {entry_id} ...' first"
+            else:
+                msg = (
+                    f"cannot close '{entry_id}': trailing unverified hypothesis "
+                    f"was added after the last recorded evidence"
+                )
+                expected = "verified '- evidence ...:' block recorded after the latest hypothesis revision"
+                actual = (
+                    f"{matching['evidence_count']} prior evidence entry(ies), "
+                    f"{matching['trailing_unverified_hypotheses']} unverified trailing hypothesis revision(s)"
+                )
+                next_hint = (
+                    f"verify the latest hypothesis with its discriminator and run "
+                    f"'triage_incident.py record-evidence --id {entry_id} ...' before closing"
+                )
+            raise TriageError(
+                "EVIDENCE_REQUIRED",
+                str(tasks_path),
+                msg,
+                expected,
+                actual,
+                next_hint,
+            )
+
+        held = _evidence_digests(matching["evidence_texts"])
+        if not held:
+            raise TriageError(
+                "EVIDENCE_MISMATCH",
+                str(tasks_path),
+                f"the evidence of '{entry_id}' holds no artifact digest to anchor the close",
+                "an evidence line with an artifact clause (sha256=...)",
+                f"{matching['evidence_count']} evidence line(s), none with an artifact digest",
+                f"run 'triage_incident.py record-evidence --id {entry_id} ... --artifact <path>' first",
+            )
+        if digest not in held:
+            raise TriageError(
+                "EVIDENCE_MISMATCH",
+                str(tasks_path),
+                f"the evidence of '{entry_id}' does not hold sha256={digest}",
+                "a digest of an artifact clause in the evidence of the row",
+                f"held: {', '.join(sorted(held))}",
+                "close on a digest the row holds, or record the changed artifact as new evidence first",
+            )
+
+        now_hm = _local_now_hm()
+        lines = content.splitlines()
+        flipped = list(lines)
+        flipped[b["start"]] = _OPEN_MARK_RE.sub(r"\1x\2", flipped[b["start"]], count=1)
+        closure_line = (
+            f"  - closure [{actor} @ {now_hm}]: conclusion=`{conclusion}` | "
+            f"evidence_ref=`{evidence_ref}`{artifact_clause} | sha256={digest}"
+        )
+        new_lines = flipped[: b["end"]] + [closure_line] + flipped[b["end"]:]
+        _atomic_write_text(tasks_path, "\n".join(new_lines).rstrip() + "\n")
+
+    print(f"[OK] Closed probe {entry_id} in {tasks_path} on sha256={digest}")
+    return 0
+
+
+def detect_telemetry_silence(
+    tasks_path: Union[str, os.PathLike[str]], repo_root: Optional[Union[str, os.PathLike[str]]]
+) -> List[Dict[str, Any]]:
+    """Detect telemetry-silent roles (owner decision 2026-11-30, issue #3).
+
+    A role is telemetry-silent when tasks.md contains completed (`[x]`) step
+    lines authored by the role's binding actor_id and dated AFTER the role
+    profile's last telemetry row (table rows whose first cell starts with
+    `YYYY-MM-DD`, optionally followed by a time; compared by day); when the
+    profile carries no dated row at all, every completed step counts.
+
+    The registry is read from ``<repo_root>/.agents/meta-project.json``; when
+    ``repo_root`` is None it is derived from ``tasks_path``
+    (``.agents/project_knowledge/tasks.md`` -> ``parents[2]``). Without a
+    registry the answer is ``[]`` (fail-closed silence of the detector
+    itself, never an exception).
+
+    Returns one dict per flagged role/binding with the keys: ``role``,
+    ``installation``, ``actor_id``, ``profile_path``, ``last_telemetry_date``,
+    ``completed_steps_after``, ``latest_step_date``, ``latest_step_line``
+    (1-based line number in tasks.md).
+    """
+    tasks_file = Path(tasks_path)
+    if not tasks_file.is_file():
+        return []
+    if repo_root is not None:
+        root = Path(repo_root)
+    else:
+        # Derive the repo root from the canonical tasks.md location:
+        # <root>/.agents/project_knowledge/tasks.md -> parents[2].
+        try:
+            root = tasks_file.resolve().parents[2]
+        except IndexError:
+            return []
+    registry_path = root / ".agents" / "meta-project.json"
+    if not registry_path.is_file():
+        return []
+    try:
+        registry = json.loads(registry_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, ValueError):
+        return []
+    if not isinstance(registry, dict):
+        return []
+    roles = registry.get("roles")
+    if not isinstance(roles, dict):
+        return []
+
+    # Completed steps per actor: reuse the module's top-task line parser.
+    completed: Dict[str, List[Any]] = {}
+    try:
+        lines = tasks_file.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeDecodeError):
+        return []
+    for line_no, line in enumerate(lines, start=1):
+        top = _TOP_TASK_RE.match(line)
+        if not top or top.group(1) not in ("x", "X"):
+            continue
+        stamp = _STEP_STAMP_RE.match(top.group(2))
+        if not stamp:
+            continue
+        actor = stamp.group(1).strip()
+        completed.setdefault(actor, []).append((stamp.group(2), line_no))
+
+    flagged: List[Dict[str, Any]] = []
+    for role_id, role_data in roles.items():
+        if not isinstance(role_data, dict):
+            continue
+        bindings = role_data.get("bindings")
+        if not isinstance(bindings, dict):
+            continue
+        for inst_id, binding in bindings.items():
+            if not isinstance(binding, dict):
+                continue
+            actor_id = binding.get("actor_id")
+            profile_rel = binding.get("profile_path")
+            if not actor_id or not profile_rel:
+                continue
+            profile_file = root / str(profile_rel)
+            if not profile_file.is_file():
+                continue
+            steps = completed.get(actor_id, [])
+            if not steps:
+                continue
+            try:
+                profile_text = profile_file.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue
+            telemetry_dates = [
+                m.group(1)
+                for m in (_TELEMETRY_ROW_RE.match(pl) for pl in profile_text.splitlines())
+                if m
+            ]
+            last_telemetry_date = max(telemetry_dates) if telemetry_dates else None
+            if last_telemetry_date is None:
+                steps_after = list(steps)
+            else:
+                steps_after = [s for s in steps if s[0] > last_telemetry_date]
+            if not steps_after:
+                continue
+            latest_date, latest_line = max(steps_after, key=lambda t: (t[0], t[1]))
+            flagged.append({
+                "role": role_id,
+                "installation": inst_id,
+                "actor_id": actor_id,
+                "profile_path": str(profile_rel),
+                "last_telemetry_date": last_telemetry_date,
+                "completed_steps_after": len(steps_after),
+                "latest_step_date": latest_date,
+                "latest_step_line": latest_line,
+            })
+    return flagged
+
+
 def cmd_check_tasks(args: argparse.Namespace) -> int:
     repo_root = Path(args.repo_root).resolve() if args.repo_root else None
     tasks_path = _resolve_safe_path(
         args.tasks, repo_root, must_exist=True, missing_code="TASKS_NOT_FOUND"
     )
     content = _read_tasks_text(tasks_path)
-    blocks = _parse_task_blocks(content)
+    open_items, settled = classify_task_blocks(content)
 
-    verified_facts: List[Dict[str, Any]] = []
-    unverified_hypotheses: List[Dict[str, Any]] = []
-    thrashing_set: set[str] = set()
-    unverified_id_counts: Dict[str, int] = {}
-
-    for b in blocks:
-        info = _analyze_diagnostic_block(b)
-        if not info:
-            continue
-        item = {
+    def public_item(info: Dict[str, Any]) -> Dict[str, Any]:
+        return {
             "id": info["id"],
             "line": info["line"],
             "status": info["status"],
@@ -813,33 +1157,42 @@ def cmd_check_tasks(args: argparse.Namespace) -> int:
             "markers": info["markers"],
             "revisions": info["revisions"],
             "evidence_count": info["evidence_count"],
+            "verified": info["verified"],
         }
-        if info["verified"]:
-            verified_facts.append(item)
-        else:
-            unverified_hypotheses.append(item)
-            if info["explicit_id"]:
-                eid = info["explicit_id"]
-                unverified_id_counts[eid] = unverified_id_counts.get(eid, 0) + 1
-                if info["trailing_unverified_hypotheses"] >= 2 or (
-                    info["revisions"] >= 2 and info["evidence_count"] == 0
-                ):
-                    thrashing_set.add(eid)
+
+    # An item that still carries the question mark is an open unverified item
+    # with its evidence on record (verified: true): only a tool changes the mark.
+    verified_facts = [public_item(info) for info in settled]
+    unverified_hypotheses = [public_item(info) for info in open_items]
+    thrashing_set: set[str] = set()
+    unverified_id_counts: Dict[str, int] = {}
+
+    for info in open_items:
+        if info["explicit_id"]:
+            eid = info["explicit_id"]
+            unverified_id_counts[eid] = unverified_id_counts.get(eid, 0) + 1
+            if info["trailing_unverified_hypotheses"] >= 2 or (
+                info["revisions"] >= 2 and info["evidence_count"] == 0
+            ):
+                thrashing_set.add(eid)
 
     for eid, cnt in unverified_id_counts.items():
         if cnt >= 2:
             thrashing_set.add(eid)
 
     thrashing_ids = sorted(thrashing_set)
+    telemetry_silence = detect_telemetry_silence(tasks_path, repo_root)
     payload = {
         "tasks_file": str(tasks_path).replace("\\", "/"),
         "verified_facts": verified_facts,
         "unverified_hypotheses": unverified_hypotheses,
         "thrashing_ids": thrashing_ids,
+        "telemetry_silence": telemetry_silence,
         "summary": {
             "verified_count": len(verified_facts),
             "unverified_count": len(unverified_hypotheses),
             "thrashing_count": len(thrashing_ids),
+            "telemetry_silent_roles": len(telemetry_silence),
         },
     }
 
@@ -850,6 +1203,14 @@ def cmd_check_tasks(args: argparse.Namespace) -> int:
         print(f"  Verified facts        : {len(verified_facts)}")
         print(f"  Unverified hypotheses : {len(unverified_hypotheses)}")
         print(f"  Thrashing IDs         : {thrashing_ids}")
+        print(f"  Telemetry-silent roles  : {len(telemetry_silence)}")
+        for item in telemetry_silence:
+            print(
+                f"    - {item['role']} @ {item['installation']}: "
+                f"{item['completed_steps_after']} completed step(s) after "
+                f"telemetry {item['last_telemetry_date'] or 'none'} "
+                f"(latest at tasks.md line {item['latest_step_line']})"
+            )
 
     if args.strict and (unverified_hypotheses or thrashing_ids):
         raise TriageError(
@@ -929,6 +1290,27 @@ def build_parser() -> argparse.ArgumentParser:
     p_prom.add_argument("--target-role", required=True, help="Target role ID for Handoff Packet")
     p_prom.add_argument("--repo-root", default=None, help="Optional repo root containment boundary")
 
+    p_close = sub.add_parser(
+        "close-probe",
+        help="Close a verified - [?] PROBE entry in place on an evidence anchor the row holds.",
+    )
+    p_close.add_argument("--tasks", required=True, help="Path to tasks.md")
+    p_close.add_argument("--actor", required=True, help="Qualified actor_id")
+    p_close.add_argument("--id", required=True, help="Incident/diagnostic ID")
+    p_close.add_argument("--conclusion", required=True, help="What the evidence established")
+    p_close.add_argument("--evidence-ref", required=True, help="Where the evidence is kept (free text)")
+    p_close.add_argument(
+        "--artifact",
+        default=None,
+        help="Artifact the closure rests on: hashed now, it must equal a digest the evidence holds",
+    )
+    p_close.add_argument(
+        "--sha256",
+        default=None,
+        help="Digest of an artifact that is gone: it must be one the evidence holds",
+    )
+    p_close.add_argument("--repo-root", default=None, help="Optional repo root containment boundary")
+
     p_chk = sub.add_parser("check-tasks", help="Classify diagnostic entries in tasks.md.")
     p_chk.add_argument("--tasks", required=True, help="Path to tasks.md")
     p_chk.add_argument("--json", action="store_true", help="Emit JSON output")
@@ -963,6 +1345,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             return cmd_record_evidence(args)
         if args.subcommand == "promote":
             return cmd_promote(args)
+        if args.subcommand == "close-probe":
+            return cmd_close_probe(args)
         if args.subcommand == "check-tasks":
             return cmd_check_tasks(args)
         if args.subcommand == "artifact":

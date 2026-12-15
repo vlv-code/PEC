@@ -4,29 +4,29 @@
     {
       "path": "scripts/_common.py",
       "kind": "script",
-      "base_sha256": "ea850ce24205b511a219131eeb4f2e2e2128fe4fdc6e891507c20235126d77ae",
-      "installed_sha256": "ea850ce24205b511a219131eeb4f2e2e2128fe4fdc6e891507c20235126d77ae",
+      "base_sha256": "2d9dc3aa5cb247f8a98a1515ddc599f9ac3be810b710f061c89ca06bc85e4238",
+      "installed_sha256": "2d9dc3aa5cb247f8a98a1515ddc599f9ac3be810b710f061c89ca06bc85e4238",
       "target": "scripts/_common.py"
     },
     {
       "path": "scripts/verify_identity.py",
       "kind": "script",
-      "base_sha256": "3039fce88a673e78624771557899c37b099a7ccfa6a5a091aeb51e8a14d632db",
-      "installed_sha256": "3039fce88a673e78624771557899c37b099a7ccfa6a5a091aeb51e8a14d632db",
+      "base_sha256": "f86f84ec5706d25f3a215b65ac328b14814c8b79fa15be0a96da7a0559ed41a6",
+      "installed_sha256": "f86f84ec5706d25f3a215b65ac328b14814c8b79fa15be0a96da7a0559ed41a6",
       "target": "scripts/verify_identity.py"
     },
     {
       "path": "scripts/inspect_meta_project.py",
       "kind": "script",
-      "base_sha256": "962918e4c586375edc1da079440e6ffa05c2a439be6fbe913a3438a017d27e50",
-      "installed_sha256": "962918e4c586375edc1da079440e6ffa05c2a439be6fbe913a3438a017d27e50",
+      "base_sha256": "90633b73efee4a5590faa82062c06976b2d2390c62fc1f9b68ba6d37a3789496",
+      "installed_sha256": "90633b73efee4a5590faa82062c06976b2d2390c62fc1f9b68ba6d37a3789496",
       "target": "scripts/inspect_meta_project.py"
     },
     {
       "path": "scripts/manage_reports.py",
       "kind": "script",
-      "base_sha256": "1e5166987bee03a9c2b176d92ac615def68482e51df8b5d4055f361b64120d8d",
-      "installed_sha256": "1e5166987bee03a9c2b176d92ac615def68482e51df8b5d4055f361b64120d8d",
+      "base_sha256": "aea0ae749b91eb86fd5b4f46d087acbb302130a494eca7fecb9109510f719257",
+      "installed_sha256": "aea0ae749b91eb86fd5b4f46d087acbb302130a494eca7fecb9109510f719257",
       "target": "scripts/manage_reports.py"
     },
     {
@@ -39,29 +39,29 @@
     {
       "path": "scripts/compact_memory.py",
       "kind": "script",
-      "base_sha256": "488ee3358b2649d7343d7efd853fcb4facd571b1fc658dbcb7016a565a598625",
-      "installed_sha256": "488ee3358b2649d7343d7efd853fcb4facd571b1fc658dbcb7016a565a598625",
+      "base_sha256": "0a42c5123259ffe782661a684d2da8c858f4debcc015603507066050c51d74bc",
+      "installed_sha256": "0a42c5123259ffe782661a684d2da8c858f4debcc015603507066050c51d74bc",
       "target": "scripts/compact_memory.py"
     },
     {
       "path": "scripts/sync_templates.py",
       "kind": "script",
-      "base_sha256": "86fa18eec13b96e96c42fd0c6d7a9214fa3acd1fbfa0f30c99fdf2c529282450",
-      "installed_sha256": "86fa18eec13b96e96c42fd0c6d7a9214fa3acd1fbfa0f30c99fdf2c529282450",
+      "base_sha256": "e0663a6a66cebada6bb9d737248a9325a253fb14a5b901d55eebe9b6a8efaf51",
+      "installed_sha256": "e0663a6a66cebada6bb9d737248a9325a253fb14a5b901d55eebe9b6a8efaf51",
       "target": "scripts/sync_templates.py"
     },
     {
       "path": "scripts/update_meta_project.py",
       "kind": "script",
-      "base_sha256": "8976e3fcb495841364172480011e0c487436f4b614914eb9ea1659c920629007",
-      "installed_sha256": "8976e3fcb495841364172480011e0c487436f4b614914eb9ea1659c920629007",
+      "base_sha256": "e1d74068c55b49a7122558f392ac13c2a12830c49950400f279db80c8b4ecb44",
+      "installed_sha256": "e1d74068c55b49a7122558f392ac13c2a12830c49950400f279db80c8b4ecb44",
       "target": "scripts/update_meta_project.py"
     },
     {
       "path": "skills/init-meta-project/SKILL.md",
       "kind": "skill",
-      "base_sha256": "715a1d53f1ec7f79f927e7114e2c076d35adbeeee807d42ba69daba6f4d024b9",
-      "installed_sha256": "715a1d53f1ec7f79f927e7114e2c076d35adbeeee807d42ba69daba6f4d024b9",
+      "base_sha256": "8ee0a00626c1bebc1051e94b994c7f0708158a449fe4fb7565b74820a147f3ef",
+      "installed_sha256": "8ee0a00626c1bebc1051e94b994c7f0708158a449fe4fb7565b74820a147f3ef",
       "target": ".agents/skills/init-meta-project/SKILL.md"
     },
     {
@@ -88,15 +88,15 @@
     {
       "path": "skills/init-meta-project/resources/tasks.md",
       "kind": "resource",
-      "base_sha256": "3ae83af62ab98e47a3b4b2bbeb9bdcade0cd6d7c43916fdf96b0d37fb5d6245f",
-      "installed_sha256": "3ae83af62ab98e47a3b4b2bbeb9bdcade0cd6d7c43916fdf96b0d37fb5d6245f",
+      "base_sha256": "6eb2db80b5614fd2fbe0fb5d47b016ecdd0bd5aa855ff25fc5fd3e0efcd6c603",
+      "installed_sha256": "6eb2db80b5614fd2fbe0fb5d47b016ecdd0bd5aa855ff25fc5fd3e0efcd6c603",
       "target": ".agents/skills/init-meta-project/resources/tasks.md"
     },
     {
       "path": "skills/init-meta-project/resources/AGENTS.md",
       "kind": "resource",
-      "base_sha256": "99b864ccc36c96d12629fdb626534d9b057699fe02e9e58c0abaf1aec9118273",
-      "installed_sha256": "99b864ccc36c96d12629fdb626534d9b057699fe02e9e58c0abaf1aec9118273",
+      "base_sha256": "d016a445a6f316c66f383e495365a05e6ea71ebf5521a797a9282190e09db9d1",
+      "installed_sha256": "d016a445a6f316c66f383e495365a05e6ea71ebf5521a797a9282190e09db9d1",
       "target": ".agents/skills/init-meta-project/resources/AGENTS.md"
     },
     {
@@ -109,29 +109,29 @@
     {
       "path": "skills/init-meta-project/resources/sync-architecture-SKILL.md",
       "kind": "resource",
-      "base_sha256": "77db6c4341e82f223e0998861c531c74c4bef27feed5bda233be6cce114143b1",
-      "installed_sha256": "77db6c4341e82f223e0998861c531c74c4bef27feed5bda233be6cce114143b1",
+      "base_sha256": "334b92609c259c41362a3ad4f73cdc73dfd91b2e720274d5debde0aa1b4b0942",
+      "installed_sha256": "334b92609c259c41362a3ad4f73cdc73dfd91b2e720274d5debde0aa1b4b0942",
       "target": ".agents/skills/init-meta-project/resources/sync-architecture-SKILL.md"
     },
     {
       "path": "skills/init-meta-project/resources/ground-meta-project-SKILL.md",
       "kind": "resource",
-      "base_sha256": "5b66702dda885769c775f90e2459341c5b5633902f56531e704c424c4ba22527",
-      "installed_sha256": "5b66702dda885769c775f90e2459341c5b5633902f56531e704c424c4ba22527",
+      "base_sha256": "31176c3f5567d8ca5a4fd90f5b96ed8edffc0f7edef4c0f93cefd62e86e1bc68",
+      "installed_sha256": "31176c3f5567d8ca5a4fd90f5b96ed8edffc0f7edef4c0f93cefd62e86e1bc68",
       "target": ".agents/skills/init-meta-project/resources/ground-meta-project-SKILL.md"
     },
     {
       "path": "skills/manage-meta-project/SKILL.md",
       "kind": "skill",
-      "base_sha256": "5991f10f32f513e68de95b240401ab32de38bc413f6610abf742a5057c00545e",
-      "installed_sha256": "5991f10f32f513e68de95b240401ab32de38bc413f6610abf742a5057c00545e",
+      "base_sha256": "cb244a10a65c706f53f6f22953d360f2bc4d26d05d319ef6b62e6d9c4e9c39d3",
+      "installed_sha256": "cb244a10a65c706f53f6f22953d360f2bc4d26d05d319ef6b62e6d9c4e9c39d3",
       "target": ".agents/skills/manage-meta-project/SKILL.md"
     },
     {
       "path": "skills/manage-meta-project/resources/profile.md",
       "kind": "resource",
-      "base_sha256": "84e0210204ac7bb73abfcec41b677427514b5eccdfe94a0b3fa6d0a696547f65",
-      "installed_sha256": "84e0210204ac7bb73abfcec41b677427514b5eccdfe94a0b3fa6d0a696547f65",
+      "base_sha256": "566d14eaea5fd784481f1af693129ab994db5be4f47f5a999888c30544a6bb38",
+      "installed_sha256": "566d14eaea5fd784481f1af693129ab994db5be4f47f5a999888c30544a6bb38",
       "target": ".agents/skills/manage-meta-project/resources/profile.md"
     },
     {
@@ -144,8 +144,8 @@
     {
       "path": "skills/manage-meta-project/resources/system_prompt.md",
       "kind": "resource",
-      "base_sha256": "eca4dccc6b35197fea59e43e1587bd5979a9e30e8d0d7319a3b790d01194f937",
-      "installed_sha256": "eca4dccc6b35197fea59e43e1587bd5979a9e30e8d0d7319a3b790d01194f937",
+      "base_sha256": "e3488eb930cbb64fdd0d442c665bf30c5e87afb94d833cade605c17faafb9bb6",
+      "installed_sha256": "e3488eb930cbb64fdd0d442c665bf30c5e87afb94d833cade605c17faafb9bb6",
       "target": ".agents/skills/manage-meta-project/resources/system_prompt.md"
     },
     {
@@ -158,36 +158,36 @@
     {
       "path": "skills/sync-architecture/SKILL.md",
       "kind": "skill",
-      "base_sha256": "77db6c4341e82f223e0998861c531c74c4bef27feed5bda233be6cce114143b1",
-      "installed_sha256": "77db6c4341e82f223e0998861c531c74c4bef27feed5bda233be6cce114143b1",
+      "base_sha256": "334b92609c259c41362a3ad4f73cdc73dfd91b2e720274d5debde0aa1b4b0942",
+      "installed_sha256": "334b92609c259c41362a3ad4f73cdc73dfd91b2e720274d5debde0aa1b4b0942",
       "target": ".agents/skills/sync-architecture/SKILL.md"
     },
     {
       "path": "skills/ground-meta-project/SKILL.md",
       "kind": "skill",
-      "base_sha256": "5b66702dda885769c775f90e2459341c5b5633902f56531e704c424c4ba22527",
-      "installed_sha256": "5b66702dda885769c775f90e2459341c5b5633902f56531e704c424c4ba22527",
+      "base_sha256": "31176c3f5567d8ca5a4fd90f5b96ed8edffc0f7edef4c0f93cefd62e86e1bc68",
+      "installed_sha256": "31176c3f5567d8ca5a4fd90f5b96ed8edffc0f7edef4c0f93cefd62e86e1bc68",
       "target": ".agents/skills/ground-meta-project/SKILL.md"
     },
     {
       "path": "skills/update-meta-project/SKILL.md",
       "kind": "skill",
-      "base_sha256": "93e9cc0ac740284a1b601ddb5fb331b5243332318619edf23b36608473a86194",
-      "installed_sha256": "93e9cc0ac740284a1b601ddb5fb331b5243332318619edf23b36608473a86194",
+      "base_sha256": "66a6abf6a55a864bfa65f147f4fbd15dbc44b9a157cbc3a95c9468ae878dd7a2",
+      "installed_sha256": "66a6abf6a55a864bfa65f147f4fbd15dbc44b9a157cbc3a95c9468ae878dd7a2",
       "target": ".agents/skills/update-meta-project/SKILL.md"
     },
     {
       "path": "skills/decommission-meta-project/SKILL.md",
       "kind": "skill",
-      "base_sha256": "8dffa3a47865f997d8495639afbfe9b45830e5d06b835e8281e1d209e3bfc3f8",
-      "installed_sha256": "8dffa3a47865f997d8495639afbfe9b45830e5d06b835e8281e1d209e3bfc3f8",
+      "base_sha256": "2045c14a57c5bc7b5f61500965edb2bd9e1f2297c6109c32e16b395a238cde1f",
+      "installed_sha256": "2045c14a57c5bc7b5f61500965edb2bd9e1f2297c6109c32e16b395a238cde1f",
       "target": ".agents/skills/decommission-meta-project/SKILL.md"
     },
     {
       "path": "skills/scan-meta-project/SKILL.md",
       "kind": "skill",
-      "base_sha256": "791bbab4b3957ccd563186198eebee05ddadc91e076d3d2959da6bfdbbd18ee0",
-      "installed_sha256": "791bbab4b3957ccd563186198eebee05ddadc91e076d3d2959da6bfdbbd18ee0",
+      "base_sha256": "1fe4cd762bf0d4b0cbb533f314f4a3148d7b12dad0d241b65754ca054524b3c0",
+      "installed_sha256": "1fe4cd762bf0d4b0cbb533f314f4a3148d7b12dad0d241b65754ca054524b3c0",
       "target": ".agents/skills/scan-meta-project/SKILL.md"
     },
     {
@@ -200,8 +200,8 @@
     {
       "path": "templates/AGENTS.md",
       "kind": "template",
-      "base_sha256": "99b864ccc36c96d12629fdb626534d9b057699fe02e9e58c0abaf1aec9118273",
-      "installed_sha256": "99b864ccc36c96d12629fdb626534d9b057699fe02e9e58c0abaf1aec9118273",
+      "base_sha256": "d016a445a6f316c66f383e495365a05e6ea71ebf5521a797a9282190e09db9d1",
+      "installed_sha256": "d016a445a6f316c66f383e495365a05e6ea71ebf5521a797a9282190e09db9d1",
       "target": "templates/AGENTS.md"
     },
     {
@@ -228,8 +228,8 @@
     {
       "path": "templates/project_knowledge/tasks.md",
       "kind": "template",
-      "base_sha256": "3ae83af62ab98e47a3b4b2bbeb9bdcade0cd6d7c43916fdf96b0d37fb5d6245f",
-      "installed_sha256": "3ae83af62ab98e47a3b4b2bbeb9bdcade0cd6d7c43916fdf96b0d37fb5d6245f",
+      "base_sha256": "6eb2db80b5614fd2fbe0fb5d47b016ecdd0bd5aa855ff25fc5fd3e0efcd6c603",
+      "installed_sha256": "6eb2db80b5614fd2fbe0fb5d47b016ecdd0bd5aa855ff25fc5fd3e0efcd6c603",
       "target": "templates/project_knowledge/tasks.md"
     },
     {
@@ -242,8 +242,8 @@
     {
       "path": "templates/release_manifest.json",
       "kind": "template",
-      "base_sha256": "810b9a6180176648a066139d47c8e1e4d403996606e0fa846c5e22cec6679770",
-      "installed_sha256": "810b9a6180176648a066139d47c8e1e4d403996606e0fa846c5e22cec6679770",
+      "base_sha256": "2a1963e508fb055293f869924db45725a876fef1429ab253e5a3c1825cd14a28",
+      "installed_sha256": "2a1963e508fb055293f869924db45725a876fef1429ab253e5a3c1825cd14a28",
       "target": "templates/release_manifest.json"
     },
     {
@@ -256,22 +256,22 @@
     {
       "path": "templates/team/profile.md",
       "kind": "template",
-      "base_sha256": "84e0210204ac7bb73abfcec41b677427514b5eccdfe94a0b3fa6d0a696547f65",
-      "installed_sha256": "84e0210204ac7bb73abfcec41b677427514b5eccdfe94a0b3fa6d0a696547f65",
+      "base_sha256": "566d14eaea5fd784481f1af693129ab994db5be4f47f5a999888c30544a6bb38",
+      "installed_sha256": "566d14eaea5fd784481f1af693129ab994db5be4f47f5a999888c30544a6bb38",
       "target": "templates/team/profile.md"
     },
     {
       "path": "templates/team/system_prompt.md",
       "kind": "template",
-      "base_sha256": "eca4dccc6b35197fea59e43e1587bd5979a9e30e8d0d7319a3b790d01194f937",
-      "installed_sha256": "eca4dccc6b35197fea59e43e1587bd5979a9e30e8d0d7319a3b790d01194f937",
+      "base_sha256": "e3488eb930cbb64fdd0d442c665bf30c5e87afb94d833cade605c17faafb9bb6",
+      "installed_sha256": "e3488eb930cbb64fdd0d442c665bf30c5e87afb94d833cade605c17faafb9bb6",
       "target": "templates/team/system_prompt.md"
     },
     {
       "path": "templates/reports/init_report.json",
       "kind": "report_schema",
-      "base_sha256": "ea23887e98878c1fa4ac19b2426912fd0a9bb99395c3803d435a91022c1123f6",
-      "installed_sha256": "ea23887e98878c1fa4ac19b2426912fd0a9bb99395c3803d435a91022c1123f6",
+      "base_sha256": "761309de99b37b5150096f09065b64f9e9daf73355284cb525ec17122e0448a0",
+      "installed_sha256": "761309de99b37b5150096f09065b64f9e9daf73355284cb525ec17122e0448a0",
       "target": "templates/reports/init_report.json"
     },
     {
@@ -291,31 +291,171 @@
     {
       "path": "templates/reports/update_report.json",
       "kind": "report_schema",
-      "base_sha256": "83ad568bb25f8d702f220123275c13fbad47db252d22cccac38e3c2d7386cfa1",
-      "installed_sha256": "83ad568bb25f8d702f220123275c13fbad47db252d22cccac38e3c2d7386cfa1",
+      "base_sha256": "5b1bd51c337224964fa7fa9e8d7c3f2a07ffc3567103046927c6cb7535abdfb7",
+      "installed_sha256": "5b1bd51c337224964fa7fa9e8d7c3f2a07ffc3567103046927c6cb7535abdfb7",
       "target": "templates/reports/update_report.json"
     },
     {
       "path": "scripts/triage_incident.py",
       "kind": "script",
-      "base_sha256": "ced4651879e27ec1ce87d8134694d85abe744e3c269b296301b4fac32dc740cf",
-      "installed_sha256": "ced4651879e27ec1ce87d8134694d85abe744e3c269b296301b4fac32dc740cf",
+      "base_sha256": "a6a552fd1827eff084d68a5a5179f3280a8c27b77f8f12c90939cc54c7e517e1",
+      "installed_sha256": "a6a552fd1827eff084d68a5a5179f3280a8c27b77f8f12c90939cc54c7e517e1",
       "target": "scripts/triage_incident.py"
     },
     {
       "path": "skills/triage-incident/SKILL.md",
       "kind": "skill",
-      "base_sha256": "93555b419fb130d5a686559a47e20a57ee58bfabf60c399030819f2469ed65f3",
-      "installed_sha256": "93555b419fb130d5a686559a47e20a57ee58bfabf60c399030819f2469ed65f3",
+      "base_sha256": "75017bba9e1e9e0e0c5ccc172d322d97281819968a64066a43b6723df6be7b15",
+      "installed_sha256": "75017bba9e1e9e0e0c5ccc172d322d97281819968a64066a43b6723df6be7b15",
       "target": ".agents/skills/triage-incident/SKILL.md"
+    },
+    {
+      "path": "scripts/_inspect_classifier.py",
+      "kind": "script",
+      "base_sha256": "d4799fbf6dbf732ea2620526b502264176cf4078e6ae78da9cffc255bfedc204",
+      "installed_sha256": "d4799fbf6dbf732ea2620526b502264176cf4078e6ae78da9cffc255bfedc204",
+      "target": "scripts/_inspect_classifier.py"
+    },
+    {
+      "path": "scripts/_report_models.py",
+      "kind": "script",
+      "base_sha256": "36265d4975f53857bbe8a5a7c4ef2960687e802693dd27d96374cb3b43cd3f75",
+      "installed_sha256": "36265d4975f53857bbe8a5a7c4ef2960687e802693dd27d96374cb3b43cd3f75",
+      "target": "scripts/_report_models.py"
+    },
+    {
+      "path": "scripts/_report_intake.py",
+      "kind": "script",
+      "base_sha256": "d2278d4c579a4a00eba91f2517e95d01c11b923907964dbda1cccf75e5047981",
+      "installed_sha256": "d2278d4c579a4a00eba91f2517e95d01c11b923907964dbda1cccf75e5047981",
+      "target": "scripts/_report_intake.py"
+    },
+    {
+      "path": "scripts/_update_bundle.py",
+      "kind": "script",
+      "base_sha256": "c32fa1dbe71737afb93176450ba0325b7cba6c72c9c9b5be82409824a01b7bed",
+      "installed_sha256": "c32fa1dbe71737afb93176450ba0325b7cba6c72c9c9b5be82409824a01b7bed",
+      "target": "scripts/_update_bundle.py"
+    },
+    {
+      "path": "scripts/_update_merge.py",
+      "kind": "script",
+      "base_sha256": "84c4d4b7cae6815239925253432836ee0e6e04c1b3e64fe786865988801ebeb6",
+      "installed_sha256": "84c4d4b7cae6815239925253432836ee0e6e04c1b3e64fe786865988801ebeb6",
+      "target": "scripts/_update_merge.py"
+    },
+    {
+      "path": "scripts/record_step.py",
+      "kind": "script",
+      "base_sha256": "c5e96cd82e8f29ee2e99ae6c553c452349acbb7d91eadfc9c4fec1e5952c808c",
+      "installed_sha256": "c5e96cd82e8f29ee2e99ae6c553c452349acbb7d91eadfc9c4fec1e5952c808c",
+      "target": "scripts/record_step.py"
+    },
+    {
+      "path": "scripts/handoff_channel.py",
+      "kind": "script",
+      "base_sha256": "c5f2335883a2fe2bcec422719f59c83e2e3952c2a1b7c372f97ce23c75346661",
+      "installed_sha256": "c5f2335883a2fe2bcec422719f59c83e2e3952c2a1b7c372f97ce23c75346661",
+      "target": "scripts/handoff_channel.py"
+    },
+    {
+      "path": "hooks/dispatch.py",
+      "kind": "script",
+      "base_sha256": "ec024893a546498589e1fa110714ea22747e9991afe36f4dea6a8719054acac1",
+      "installed_sha256": "ec024893a546498589e1fa110714ea22747e9991afe36f4dea6a8719054acac1",
+      "target": "hooks/dispatch.py"
+    },
+    {
+      "path": "hooks/install.py",
+      "kind": "script",
+      "base_sha256": "07728f92b7baabc5f1860ee31ff56c4ea1a0c88aade685bf839b4c4d4d3029c0",
+      "installed_sha256": "07728f92b7baabc5f1860ee31ff56c4ea1a0c88aade685bf839b4c4d4d3029c0",
+      "target": "hooks/install.py"
+    },
+    {
+      "path": "hooks/hooks.json",
+      "kind": "resource",
+      "base_sha256": "0a61691ded079b45e0df70b6a2a7f38f02e49384815586350af34ec91e6cb444",
+      "installed_sha256": "0a61691ded079b45e0df70b6a2a7f38f02e49384815586350af34ec91e6cb444",
+      "target": "hooks/hooks.json"
+    },
+    {
+      "path": "hooks/README.md",
+      "kind": "resource",
+      "base_sha256": "1015360344ff382993de16bd4435b5bb1ba3f37792c0199b6cdfc3eb74b1c0c5",
+      "installed_sha256": "1015360344ff382993de16bd4435b5bb1ba3f37792c0199b6cdfc3eb74b1c0c5",
+      "target": "hooks/README.md"
+    },
+    {
+      "path": "skills/init-meta-project/references/scenarios.md",
+      "kind": "resource",
+      "base_sha256": "5cc5a87b9a8d67f0667780eb8f320a25704c70df3e0f620b6e922aea8e1d412a",
+      "installed_sha256": "5cc5a87b9a8d67f0667780eb8f320a25704c70df3e0f620b6e922aea8e1d412a",
+      "target": "skills/init-meta-project/references/scenarios.md"
+    },
+    {
+      "path": "skills/manage-meta-project/references/competencies.md",
+      "kind": "resource",
+      "base_sha256": "34bc2d36e5fc6f14a6c3e70b65ec3d1ceeff25822e00c7f60dca199fd4631b42",
+      "installed_sha256": "34bc2d36e5fc6f14a6c3e70b65ec3d1ceeff25822e00c7f60dca199fd4631b42",
+      "target": "skills/manage-meta-project/references/competencies.md"
+    },
+    {
+      "path": "skills/manage-meta-project/references/session-launch.md",
+      "kind": "resource",
+      "base_sha256": "f2df7198b84f11e90e18a9d13d578a141c82bd84a265b5be6f4cddfed6c1ec01",
+      "installed_sha256": "f2df7198b84f11e90e18a9d13d578a141c82bd84a265b5be6f4cddfed6c1ec01",
+      "target": "skills/manage-meta-project/references/session-launch.md"
+    },
+    {
+      "path": "skills/update-meta-project/references/troubleshooting.md",
+      "kind": "resource",
+      "base_sha256": "2fb2fef5428780e25515355994f94aa005879b0db279b1c3fdeee80ea1b453cd",
+      "installed_sha256": "2fb2fef5428780e25515355994f94aa005879b0db279b1c3fdeee80ea1b453cd",
+      "target": "skills/update-meta-project/references/troubleshooting.md"
+    },
+    {
+      "path": "skills/relay-handoff/SKILL.md",
+      "kind": "skill",
+      "base_sha256": "f57cee9a0ab9e628269aa47eea7e1beb18c9d32a4bb1ca0a9f12cf33d70015e5",
+      "installed_sha256": "f57cee9a0ab9e628269aa47eea7e1beb18c9d32a4bb1ca0a9f12cf33d70015e5",
+      "target": ".agents/skills/relay-handoff/SKILL.md"
+    },
+    {
+      "path": "skills/relay-handoff/references/channel-protocol.md",
+      "kind": "resource",
+      "base_sha256": "13bb056a6c95627168f5a07b4abb54c713f55d66571c06beb149c9bd1b64e354",
+      "installed_sha256": "13bb056a6c95627168f5a07b4abb54c713f55d66571c06beb149c9bd1b64e354",
+      "target": "skills/relay-handoff/references/channel-protocol.md"
+    },
+    {
+      "path": "skills/relay-handoff/references/dispatcher-loop.md",
+      "kind": "resource",
+      "base_sha256": "e5e8090a5a6876b8d1c0e8711e2f8a45f1f765a4db106b1e5284617aa98e8359",
+      "installed_sha256": "e5e8090a5a6876b8d1c0e8711e2f8a45f1f765a4db106b1e5284617aa98e8359",
+      "target": "skills/relay-handoff/references/dispatcher-loop.md"
+    },
+    {
+      "path": "skills/relay-handoff/references/chain-protocol.md",
+      "kind": "resource",
+      "base_sha256": "594a3f02f725a1203aa4e05d40a400e47ba6fc81fd1afd283cd012305ab5e64f",
+      "installed_sha256": "594a3f02f725a1203aa4e05d40a400e47ba6fc81fd1afd283cd012305ab5e64f",
+      "target": "skills/relay-handoff/references/chain-protocol.md"
+    },
+    {
+      "path": "skills/relaunch-team/SKILL.md",
+      "kind": "skill",
+      "base_sha256": "e80696eadf905f081e1b9f2c3c87fad538b8d34a24d6bcae504dc2e65fd8e1d6",
+      "installed_sha256": "e80696eadf905f081e1b9f2c3c87fad538b8d34a24d6bcae504dc2e65fd8e1d6",
+      "target": ".agents/skills/relaunch-team/SKILL.md"
     }
   ],
   "source": {
-    "repository": "C:\\Users\\<user>\\Documents\\antigravity\\meta-project",
+    "repository": "C:/Users/<user>/AppData/Local/Temp/mp-upstream2",
     "ref": "main",
-    "commit_sha": "0226fa708c785dfcdf2b77d445b96b509ddbd109",
+    "commit_sha": "94a1cfd4e538e196128075b37da7ff7a93bfaff2",
     "origin": "upstream",
     "channel": "preview"
   },
-  "installed_at": "2026-11-24T16:53:08Z"
+  "installed_at": "2026-12-15T07:17:41Z"
 }
