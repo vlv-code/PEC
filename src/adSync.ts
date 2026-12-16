@@ -4,6 +4,7 @@ import { Client } from "ldapts";
 import { writeJsonAtomic, restrictSecretFilePermissions } from "./jsonStore.js";
 import { getAdCachePath, getAdConfigPath } from "./storage.js";
 import { logger } from "./logger.js";
+import { recordAudit } from "./audit.js";
 
 export interface AdSyncConfig {
   enabled: boolean;
@@ -96,6 +97,13 @@ export class AdSyncService {
   private lastSyncAt?: string;
   private lastSyncError?: string;
   private isSyncing = false;
+  /**
+   * Guard-2 (APP-REPAIR-POLICY / ANAMNESIS): set when a SUCCESSFUL search
+   * returned ZERO users while a non-empty list was kept active — surfaced
+   * through getLastSyncInfo so the panel/ops see the anomaly instead of a
+   * silent kill-switch flip.
+   */
+  private lastSyncWarning = false;
 
   constructor(cfg?: Partial<AdSyncConfig>) {
     this.config = {
@@ -281,7 +289,7 @@ export class AdSyncService {
     let client: Client | null = null;
     try {
       // AD-TLS-OPT-1: tlsOptions only for ldaps:// (ldap:// + tlsOptions = ECONNRESET)
-      client = new Client(this.buildClientOptions(this.config.ldapUrl, this.config.tlsRejectUnauthorized, 10000));
+      client = this.createLdapClient();
 
       await client.bind(this.config.bindDn, this.config.bindPassword);
 
@@ -343,6 +351,31 @@ export class AdSyncService {
         }
       }
 
+      // Guard-2 (APP-REPAIR-POLICY / ANAMNESIS): a SUCCESSFUL search yielding
+      // ZERO users while a non-empty list is active is the signature of a wrong
+      // group DN / filter misconfiguration — not a real fleet change. Replacing
+      // the list here would flip the AD kill-switch OFF for everyone (the .14
+      // incident class: the kill-switch revoked a fresh record). TRADE-OFF: a
+      // legitimately emptied group keeps the OLD list active until the next
+      // non-empty sync or explicit admin intervention — accepted for a
+      // single-domain fleet versus a total kill-switch from one wrong DN.
+      // Connection ERRORS already keep the list (throw path below) — only the
+      // "silent success with zero" is dangerous.
+      if (newSet.size === 0 && this.allowedUsersSet.size > 0) {
+        this.lastSyncWarning = true;
+        logger.error(
+          `[adSync] GUARD-2: AD search returned ZERO users while ${this.allowedUsersSet.size} identifiers are active — previous list KEPT (check AD_REQUIRED_GROUP_DN / filter)`
+        );
+        recordAudit({
+          ip: "system",
+          endpoint: "adSync",
+          status: 200,
+          result: "SYNCED",
+          details: `AD sync zero-result guard: kept ${this.allowedUsersSet.size} active identifiers, search returned 0 (possible wrong group DN)`,
+        });
+        return { success: true, count: this.allowedUsersSet.size };
+      }
+      this.lastSyncWarning = false;
       this.allowedUsersSet = newSet;
       this.lastSyncAt = new Date().toISOString();
       this.lastSyncError = undefined;
@@ -488,7 +521,18 @@ export class AdSyncService {
       lastSyncError: this.lastSyncError,
       usersCount: this.allowedUsersSet.size,
       enabled: this.config.enabled,
+      // Guard-2 state: true while a zero-result success is being held back
+      // (previous non-empty list kept active — see sync()).
+      lastSyncWarning: this.lastSyncWarning,
     };
+  }
+
+  /**
+   * Injectable LDAP client factory — Guard-2 tests override it to feed
+   * deterministic search results without a live domain controller.
+   */
+  protected createLdapClient(): Client {
+    return new Client(this.buildClientOptions(this.config.ldapUrl, this.config.tlsRejectUnauthorized, 10000));
   }
 
   public setMockAllowedUsers(users: string[]): void {

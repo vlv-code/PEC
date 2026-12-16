@@ -170,6 +170,8 @@ let persistentMeta: Record<
     pairedHostname?: string;
     verifiedByApp?: boolean;
     lastSeen?: number;
+    /** APP-REPAIR-POLICY: epoch-ms timestamps of re-pair events (cap window). */
+    repairs?: number[];
   }
 > = Object.create(null);
 if (fs.existsSync(INSTANCES_META_PATH)) {
@@ -214,6 +216,31 @@ function saveInstancesMeta() {
   } catch (e) {
     logger.error("[instances] Error saving instances meta:", e);
   }
+}
+
+/**
+ * APP-REPAIR-POLICY R3 (lastSeen freshness): heartbeats write lastSeen to
+ * MEMORY only; the disk copy lagged until some incidental save persisted it.
+ * After a server restart a LIVE instance could therefore present a stale
+ * on-disk lastSeen and become eligible for re-pair. Fix: refresh the disk
+ * copy from the heartbeat path, throttled to at most one write per instance
+ * per interval (write-amplification guard). In a fresh process the map is
+ * empty, so the first heartbeat after a restart persists immediately.
+ */
+export const LASTSEEN_PERSIST_INTERVAL_MS = 5 * 60 * 1000;
+const lastSeenPersistedAt = new Map<string, number>();
+let lastSeenPersistIntervalMs = LASTSEEN_PERSIST_INTERVAL_MS;
+
+export function _setLastSeenPersistIntervalForTesting(ms: number): void {
+  lastSeenPersistIntervalMs = ms;
+}
+
+function maybePersistLastSeen(instanceId: string): void {
+  const now = Date.now();
+  const prev = lastSeenPersistedAt.get(instanceId) || 0;
+  if (now - prev < lastSeenPersistIntervalMs) return;
+  lastSeenPersistedAt.set(instanceId, now);
+  saveInstancesMeta();
 }
 
 export function detectBrowser(userAgent?: string, clientBrowser?: string, instanceId?: string): string {
@@ -322,6 +349,7 @@ export function registerHeartbeat(
 
   if (persistentMeta[cleanId]) {
     persistentMeta[cleanId].lastSeen = Date.now();
+    maybePersistLastSeen(cleanId);
   }
   const meta = persistentMeta[cleanId] || {};
 
@@ -433,6 +461,7 @@ export function deleteInstance(instanceId: string): boolean {
   const existedInMeta = instanceId in persistentMeta;
   if (existedInMeta) {
     delete persistentMeta[instanceId];
+    lastSeenPersistedAt.delete(instanceId);
     saveInstancesMeta();
   }
   return existedInMap || existedInMeta;
@@ -540,6 +569,7 @@ export function registerDesktopHeartbeat(data: {
 
   if (persistentMeta[cleanAppId]) {
     persistentMeta[cleanAppId].lastSeen = Date.now();
+    maybePersistLastSeen(cleanAppId);
   }
 
   // Preserve existing pairing if not explicitly provided or cleared in incoming payload
@@ -703,6 +733,7 @@ export function deleteDesktopInstance(appInstanceId: string): boolean {
   const existedInMeta = appInstanceId in persistentMeta;
   if (existedInMeta) {
     delete persistentMeta[appInstanceId];
+    lastSeenPersistedAt.delete(appInstanceId);
     metaChanged = true;
   }
   if (metaChanged) {
@@ -789,10 +820,207 @@ export function unrevokeInstanceToken(instanceId: string): boolean {
   return true;
 }
 
+// ---------------------------------------------------------------------------
+// APP-REPAIR-POLICY (INC-APP401-014, security-auditor verdict 2)
+// ---------------------------------------------------------------------------
+
+/**
+ * Re-pair rate limit: at most REPAIR_MAX_PER_WINDOW re-issues per record per
+ * REPAIR_WINDOW_MS. A code constant ON PURPOSE (verdict R-b): the configuration
+ * surface must not grow — the cap throttles identity-rotation attempts by a
+ * fleet-token holder instead of granting a free pass.
+ */
+export const REPAIR_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
+export const REPAIR_MAX_PER_WINDOW = 3;
+
+type RepairTrackingMeta = { repairs?: number[] };
+
+export function recentRepairCount(meta?: RepairTrackingMeta | undefined): number {
+  const now = Date.now();
+  return (meta?.repairs || []).filter((t) => typeof t === "number" && now - t < REPAIR_WINDOW_MS).length;
+}
+
+export function isRepairCapExceeded(meta?: RepairTrackingMeta | undefined): boolean {
+  return recentRepairCount(meta) >= REPAIR_MAX_PER_WINDOW;
+}
+
+/**
+ * Re-issue the per-instance tokenHash of an ALREADY ENROLLED, non-revoked
+ * record after a reinstall (stale instance token). Deliberately NOT
+ * enrollInstanceToken: that function legitimately refuses when a live
+ * tokenHash exists (:729) and its refusal must stay. This helper touches
+ * ONLY tokenHash, enrolledAt and the repair counter — instanceId,
+ * assignedProxyId, domainUser/username, pairing and revocation state are
+ * preserved (store overwrite guards protect the rest). Returns false
+ * (fail-closed) for missing/revoked records, records without a tokenHash,
+ * and cap exhaustion.
+ */
+export function reissueInstanceToken(instanceId: string, tokenHash: string): boolean {
+  const cleanId = assertSafeInstanceId(instanceId);
+  const meta = persistentMeta[cleanId];
+  if (!meta) return false;
+  if (meta.revoked) return false; // manual revocations are never self-healed
+  if (!meta.tokenHash) return false; // enrollment (no-record) branch owns that case
+  if (isRepairCapExceeded(meta)) return false;
+
+  const now = new Date().toISOString();
+  const nowMs = Date.now();
+  meta.tokenHash = tokenHash;
+  meta.enrolledAt = now;
+  meta.repairs = [
+    ...(meta.repairs || []).filter((t) => typeof t === "number" && nowMs - t < REPAIR_WINDOW_MS),
+    nowMs,
+  ];
+  prunePersistentMeta();
+  saveInstancesMeta();
+
+  const existing = instancesMap.get(cleanId);
+  if (existing) {
+    existing.tokenHash = tokenHash;
+    existing.enrolledAt = now;
+  }
+  return true;
+}
+
+/**
+ * APP_REPAIR_STALE_DAYS (default 7, clamp 1..365, garbage -> default):
+ * how long a record must be silent (lastSeen) before the fleet-token
+ * re-pair branch may re-issue its token. Pattern mirrors
+ * clampSyncIntervalSec (adSync.ts, AUDIT-SRV-2).
+ */
+export const APP_REPAIR_STALE_DEFAULT_DAYS = 7;
+export const APP_REPAIR_STALE_MIN_DAYS = 1;
+export const APP_REPAIR_STALE_MAX_DAYS = 365;
+
+export function clampRepairStaleDays(value: unknown): number {
+  const parsed = typeof value === "number" ? value : parseInt(String(value ?? ""), 10);
+  if (!Number.isFinite(parsed)) {
+    return APP_REPAIR_STALE_DEFAULT_DAYS;
+  }
+  return Math.min(APP_REPAIR_STALE_MAX_DAYS, Math.max(APP_REPAIR_STALE_MIN_DAYS, Math.floor(parsed)));
+}
+
+export function getAppRepairStaleDays(): number {
+  return clampRepairStaleDays(process.env.APP_REPAIR_STALE_DAYS ?? APP_REPAIR_STALE_DEFAULT_DAYS);
+}
+
+/**
+ * Stale gate for re-pair (verdict condition (4), MANDATORY): a record is
+ * stale only when lastSeen exists and is older than the threshold. A
+ * MISSING lastSeen is NOT stale (fail-closed) — recovery then happens only
+ * through the panel, never through the fleet-token branch.
+ */
+export function isInstanceMetaStale(lastSeen: number | undefined, staleDays: number): boolean {
+  if (typeof lastSeen !== "number" || !Number.isFinite(lastSeen) || lastSeen <= 0) return false;
+  return Date.now() - lastSeen > clampRepairStaleDays(staleDays) * 86400_000;
+}
+
+/**
+ * Guard-1 (ANAMNESIS): block-style deletes of recently ACTIVE instances
+ * orphan legacy clients that cannot re-enroll without a fleet token —
+ * the exact INC-APP401-014 trigger class. Routes refuse deletes of records
+ * whose lastSeen is inside this window unless ?force=1 is given.
+ * Records WITHOUT lastSeen are never blocked (fail-open on absent lastSeen:
+ * they never heartbeated, blocking would make them undeletable).
+ */
+export const GUARD_ACTIVE_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+export function getInstanceLastSeen(instanceId: string): number | undefined {
+  if (isUnsafeObjectId(instanceId)) return undefined;
+  const lastSeen = persistentMeta[instanceId]?.lastSeen;
+  return typeof lastSeen === "number" ? lastSeen : undefined;
+}
+
+export function isInstanceMetaActive(instanceId: string): boolean {
+  const lastSeen = getInstanceLastSeen(instanceId);
+  return lastSeen !== undefined && Date.now() - lastSeen < GUARD_ACTIVE_WINDOW_MS;
+}
+
+/**
+ * Stale-meta GC (verdict: Stale-GC, 145-record fleet): remove persistentMeta
+ * records silent for more than META_GC_STALE_DAYS (default 90, clamp 1..3650).
+ * Records WITHOUT lastSeen are never removed (fail-closed); at most `cap`
+ * records per pass guards against clock skew. FIFO MAX_PERSISTENT_META
+ * remains the backstop. Memory registries and paired-extension cross-links
+ * are cleaned in the same pass so no ghosts remain.
+ */
+export const META_GC_DEFAULT_DAYS = 90;
+export const META_GC_MIN_DAYS = 1;
+export const META_GC_MAX_DAYS = 3650;
+export const META_GC_BATCH_CAP = 500;
+
+export function clampMetaGcStaleDays(value: unknown): number {
+  const parsed = typeof value === "number" ? value : parseInt(String(value ?? ""), 10);
+  if (!Number.isFinite(parsed)) {
+    return META_GC_DEFAULT_DAYS;
+  }
+  return Math.min(META_GC_MAX_DAYS, Math.max(META_GC_MIN_DAYS, Math.floor(parsed)));
+}
+
+export function getMetaGcStaleDays(): number {
+  return clampMetaGcStaleDays(process.env.META_GC_STALE_DAYS ?? META_GC_DEFAULT_DAYS);
+}
+
+export function gcStaleInstanceMeta(
+  staleDays?: number,
+  cap: number = META_GC_BATCH_CAP
+): { removed: number; scanned: number } {
+  const days = clampMetaGcStaleDays(staleDays ?? META_GC_DEFAULT_DAYS);
+  const cutoff = Date.now() - days * 86400_000;
+  let removed = 0;
+  let scanned = 0;
+  const removedIds: string[] = [];
+
+  for (const key of Object.keys(persistentMeta)) {
+    if (removed >= cap) break;
+    const lastSeen = persistentMeta[key]?.lastSeen;
+    if (typeof lastSeen !== "number") continue; // never GC a record without lastSeen
+    scanned++;
+    if (lastSeen < cutoff) {
+      delete persistentMeta[key];
+      removedIds.push(key);
+      removed++;
+    }
+  }
+
+  if (removedIds.length > 0) {
+    const removedSet = new Set(removedIds);
+    for (const key of removedIds) {
+      instancesMap.delete(key);
+      desktopInstancesMap.delete(key);
+      lastSeenPersistedAt.delete(key);
+    }
+    // Clear paired-extension cross-links pointing at removed records
+    for (const val of Object.values(persistentMeta)) {
+      if (typeof val.pairedAppId === "string" && removedSet.has(val.pairedAppId)) {
+        delete val.pairedAppId;
+        delete val.pairedHostname;
+        delete val.verifiedByApp;
+      }
+    }
+    saveInstancesMeta();
+  }
+
+  return { removed, scanned };
+}
+
+/**
+ * One GC pass driven by META_GC_STALE_DAYS — used by the optional periodic
+ * sweep armed in scheduler.ts (OFF by default) and testable in isolation.
+ */
+export function runMetaGcSweep(): { removed: number; scanned: number } {
+  const staleDays = getMetaGcStaleDays();
+  const summary = gcStaleInstanceMeta(staleDays);
+  logger.info(
+    `[instances] stale-meta GC pass (threshold ${staleDays}d): removed ${summary.removed}, scanned ${summary.scanned}`
+  );
+  return summary;
+}
+
 /**
  * Retrieve persistent metadata (tokenHash, enrolledAt, revoked) for an instance.
  */
-export function getInstanceMeta(instanceId: string): { group?: string; assignedProfileId?: string; assignedProxyId?: string; tokenHash?: string; enrolledAt?: string; revoked?: boolean; revokedReason?: string; username?: string; domainUser?: string; isLegacy?: boolean; legacy?: boolean; pairedAppId?: string; pairedHostname?: string; verifiedByApp?: boolean; lastSeen?: number } | undefined {
+export function getInstanceMeta(instanceId: string): { group?: string; assignedProfileId?: string; assignedProxyId?: string; tokenHash?: string; enrolledAt?: string; revoked?: boolean; revokedReason?: string; username?: string; domainUser?: string; isLegacy?: boolean; legacy?: boolean; pairedAppId?: string; pairedHostname?: string; verifiedByApp?: boolean; lastSeen?: number; repairs?: number[] } | undefined {
   if (isUnsafeObjectId(instanceId)) return undefined;
   return persistentMeta[instanceId];
 }

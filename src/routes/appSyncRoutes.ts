@@ -14,6 +14,13 @@ import {
   acquireInstanceMutex,
   revokeInstanceToken,
   unrevokeInstanceToken,
+  reissueInstanceToken,
+  isRepairCapExceeded,
+  recentRepairCount,
+  REPAIR_WINDOW_MS,
+  getAppRepairStaleDays,
+  isInstanceMetaStale,
+  isInstanceMetaActive,
 } from "../instances.js";
 import { isDomainUserAllowed, adSyncService } from "../adSync.js";
 import { getActiveProxy, getProxyById, getAllProxies } from "../proxies.js";
@@ -38,6 +45,60 @@ function bareName(user: string): string {
   const trimmed = user.trim();
   const backslashIdx = trimmed.lastIndexOf("\\");
   return backslashIdx !== -1 ? trimmed.slice(backslashIdx + 1) : trimmed;
+}
+
+/**
+ * APP-REPAIR-POLICY (INC-APP401-014, verdict 2): decide whether a stale,
+ * non-revoked enrollment record may be RE-PAIRED over the fleet token. The
+ * gate runs BEFORE the 401 of both token branches (enrolled-no-instance-token
+ * and stale-token-mismatch) and is fail-closed — every condition is mandatory:
+ *  (1) valid fleet token (timingSafeEqualString);
+ *  (2) bareName(boundUser) === bareName(presentedUser) — the SAME comparator
+ *      as canAutoRecover/anti-spoofing (APP-RECOVERY-DOMAIN-FIX), no new
+ *      normalization;
+ *  (3) AD enabled AND both the bound and the presented user allowed;
+ *  (4) record stale per APP_REPAIR_STALE_DAYS — a MISSING lastSeen is NOT
+ *      stale (recovery then only through the panel);
+ *  (5) manual revocation is never repaired (defence in depth: the tokenHash
+ *      branch only ever sees non-revoked records);
+ *  (6) repair cap — REPAIR_MAX_PER_WINDOW re-pairs per REPAIR_WINDOW_MS
+ *      (code constants, verdict R-b): exceeding it yields 409, not a pass.
+ */
+type RepairDecision = "repair" | "cap-exceeded" | "not-eligible";
+
+function decideRepair(params: {
+  meta: {
+    revoked?: boolean;
+    revokedReason?: string;
+    domainUser?: string;
+    username?: string;
+    lastSeen?: number;
+    repairs?: number[];
+  };
+  rawFleetToken: string;
+  fleetExpected: string;
+  presentedUser: string;
+}): RepairDecision {
+  const { meta, rawFleetToken, fleetExpected, presentedUser } = params;
+  if (!rawFleetToken || !fleetExpected || !timingSafeEqualString(rawFleetToken, fleetExpected)) {
+    return "not-eligible";
+  }
+  const boundUser = meta.domainUser || meta.username;
+  // Same comparator as canAutoRecover/anti-spoofing: bare-name parts,
+  // case-insensitive (Windows SAM names are case-insensitive).
+  if (
+    !boundUser ||
+    !presentedUser ||
+    bareName(boundUser).toLowerCase() !== bareName(presentedUser).toLowerCase()
+  ) {
+    return "not-eligible";
+  }
+  if (!adSyncService.getConfig().enabled) return "not-eligible";
+  if (!isDomainUserAllowed(boundUser) || !isDomainUserAllowed(presentedUser)) return "not-eligible";
+  if (!isInstanceMetaStale(meta.lastSeen, getAppRepairStaleDays())) return "not-eligible";
+  if (meta.revoked || meta.revokedReason === "manual") return "not-eligible";
+  if (isRepairCapExceeded(meta)) return "cap-exceeded";
+  return "repair";
 }
 
 export function createAppSyncRouter(
@@ -76,6 +137,9 @@ export function createAppSyncRouter(
       const authDiag = `appId=${cleanAppId || "-"} x-instance-token=${rawInstanceToken ? `len=${rawInstanceToken.length}` : "absent"} x-fleet-token=${rawFleetToken ? `len=${rawFleetToken.length}` : "absent"}`;
       let authenticated = false;
       let shouldEnroll = false;
+      // Declared ahead of the auth tree: the APP-REPAIR-POLICY re-pair branch
+      // (inside the tokenHash branches) issues the token just like enroll does.
+      let issuedInstanceToken: string | undefined;
 
       if (rawAdminToken && adminExpected && timingSafeEqualString(rawAdminToken, adminExpected)) {
         authenticated = true;
@@ -90,7 +154,12 @@ export function createAppSyncRouter(
           const canAutoRecover = Boolean(
             meta.revokedReason !== "manual" &&
             rawFleetToken && fleetExpected && timingSafeEqualString(rawFleetToken, fleetExpected) &&
-            boundUser && presentedUser && bareName(boundUser) === bareName(presentedUser) &&
+            boundUser && presentedUser &&
+            // Case-insensitive: Windows SAM names are case-insensitive, and the
+            // pre-APP-RECOVERY-DOMAIN-FIX comparator folded case (SEC-AD-2 pins
+            // "same user, different case" -> pass). bareName strips the DOMAIN\
+            // prefix; toLowerCase restores the case folding on top of it.
+            bareName(boundUser).toLowerCase() === bareName(presentedUser).toLowerCase() &&
             adSyncService.getConfig().enabled &&
             isDomainUserAllowed(boundUser)
           );
@@ -103,19 +172,76 @@ export function createAppSyncRouter(
             return res.status(401).json({ ok: false, error: "Unauthorized: Instance revoked" });
           }
         } else if (meta?.tokenHash) {
-          if (!rawInstanceToken) {
-            logger.warn(`[appSync] 401 reason=enrolled-no-instance-token | ${authDiag}`);
-            return res.status(401).json({
-              ok: false,
-              error: "Unauthorized: Instance already enrolled, X-Instance-Token required",
-            });
-          }
-          const incomingHash = crypto.createHash("sha256").update(rawInstanceToken).digest("hex");
-          if (timingSafeEqualString(incomingHash, meta.tokenHash)) {
+          const incomingHash = rawInstanceToken
+            ? crypto.createHash("sha256").update(rawInstanceToken).digest("hex")
+            : "";
+          if (rawInstanceToken && timingSafeEqualString(incomingHash, meta.tokenHash)) {
             authenticated = true;
           } else {
-            logger.warn(`[appSync] 401 reason=invalid-instance-token | ${authDiag}`);
-            return res.status(401).json({ ok: false, error: "Unauthorized: Invalid instance token" });
+            // APP-REPAIR-POLICY: the re-pair gate runs BEFORE any 401 is
+            // returned here (reinstalled app: lost/old instance token + valid
+            // fleet token + identity match + stale record -> fresh token).
+            const presentedUser =
+              typeof req.body?.username === "string" ? req.body.username.trim() : "";
+            const repair = decideRepair({ meta, rawFleetToken, fleetExpected, presentedUser });
+
+            if (repair === "repair") {
+              const newToken = crypto.randomBytes(24).toString("hex");
+              const newHash = crypto.createHash("sha256").update(newToken).digest("hex");
+              const oldHashPrefix = (meta.tokenHash || "").slice(0, 8);
+              const staleDays =
+                typeof meta.lastSeen === "number"
+                  ? Math.floor((Date.now() - meta.lastSeen) / 86400000)
+                  : 0;
+              const auditIp = getClientIp(req);
+              if (!reissueInstanceToken(cleanAppId, newHash)) {
+                // fail-closed: the store refused (cap race / record state) —
+                // the pre-existing 401 semantics stand.
+                logger.warn(
+                  `[appSync] 401 reason=${rawInstanceToken ? "invalid-instance-token" : "enrolled-no-instance-token"} repair-refused | ${authDiag}`
+                );
+                return res.status(401).json({
+                  ok: false,
+                  error: rawInstanceToken
+                    ? "Unauthorized: Invalid instance token"
+                    : "Unauthorized: Instance already enrolled, X-Instance-Token required",
+                });
+              }
+              authenticated = true;
+              issuedInstanceToken = newToken;
+              logger.info("[appSync] re-paired after reinstall");
+              recordAudit({
+                ip: auditIp,
+                endpoint: "/api/app/sync",
+                status: 200,
+                result: "CONFIG_UPDATED",
+                // AUDIT-SRV-P3 / verdict C2 class: appId and username are
+                // client-supplied — sanitize before they reach the audit trail.
+                details:
+                  `Instance re-paired after reinstall: appId=${sanitizeSingleLine(cleanAppId)} user=${sanitizeSingleLine(bareName(presentedUser))} ` +
+                  `ip=${auditIp} staleDays=${staleDays} oldHash=${oldHashPrefix} newHash=${newHash.slice(0, 8)}`,
+              });
+            } else if (repair === "cap-exceeded") {
+              recordAudit({
+                ip: getClientIp(req),
+                endpoint: "/api/app/sync",
+                status: 409,
+                result: "REJECTED_TOKEN",
+                details:
+                  `Re-pair cap exceeded: appId=${sanitizeSingleLine(cleanAppId)} user=${sanitizeSingleLine(presentedUser)} ` +
+                  `repairs=${recentRepairCount(meta)} in ${Math.round(REPAIR_WINDOW_MS / 86400000)}d window`,
+              });
+              return res.status(409).json({ ok: false, error: "Conflict: repair cap exceeded" });
+            } else if (!rawInstanceToken) {
+              logger.warn(`[appSync] 401 reason=enrolled-no-instance-token | ${authDiag}`);
+              return res.status(401).json({
+                ok: false,
+                error: "Unauthorized: Instance already enrolled, X-Instance-Token required",
+              });
+            } else {
+              logger.warn(`[appSync] 401 reason=invalid-instance-token | ${authDiag}`);
+              return res.status(401).json({ ok: false, error: "Unauthorized: Invalid instance token" });
+            }
           }
         } else {
           if (rawFleetToken && fleetExpected && timingSafeEqualString(rawFleetToken, fleetExpected)) {
@@ -158,8 +284,14 @@ export function createAppSyncRouter(
       // Any attempt to switch username on an existing instance without admin reset is rejected.
       // APP-RECOVERY-DOMAIN-FIX: compare bare-name parts — meta.domainUser carries the
       // AD `DOMAIN\user` format while GetUserNameW presents the bare SAM username.
+      // Case-insensitive on top (Windows SAM names are case-insensitive; SEC-AD-2).
       const boundUser = existingMeta?.domainUser || existingMeta?.username;
-      if (cleanAppId && boundUser && cleanUsername && bareName(boundUser) !== bareName(cleanUsername)) {
+      if (
+        cleanAppId &&
+        boundUser &&
+        cleanUsername &&
+        bareName(boundUser).toLowerCase() !== bareName(cleanUsername).toLowerCase()
+      ) {
         recordAudit({
           ip: clientIp,
           endpoint: "/api/app/sync",
@@ -238,7 +370,6 @@ export function createAppSyncRouter(
         pairedExtension,
       });
 
-      let issuedInstanceToken: string | undefined;
       if (shouldEnroll && cleanAppId) {
         issuedInstanceToken = crypto.randomBytes(24).toString("hex");
         const tokenHash = crypto.createHash("sha256").update(issuedInstanceToken).digest("hex");
@@ -592,6 +723,25 @@ export function createAppSyncRouter(
       }
 
       const instanceId = req.params.id;
+      // Guard-1 (APP-REPAIR-POLICY / ANAMNESIS): deleting a recently ACTIVE
+      // desktop instance orphans its client (legacy builds cannot re-enroll
+      // without the fleet token in the request) — refuse with 409 unless the
+      // caller explicitly passes ?force=1. Records without lastSeen are never
+      // blocked (they never heartbeated).
+      if (String(req.query?.force ?? "") !== "1" && isInstanceMetaActive(instanceId)) {
+        recordAudit({
+          ip: getClientIp(req),
+          endpoint: "/api/app/instances/:id",
+          status: 409,
+          result: "REJECTED_TOKEN",
+          details: `Guard-1: delete of recently active desktop instance '${sanitizeSingleLine(instanceId)}' blocked; ?force=1 required`,
+        });
+        return res.status(409).json({
+          ok: false,
+          error: "Conflict: instance was active within the last 24 hours; pass ?force=1 to delete anyway",
+          guard: "active-instance",
+        });
+      }
       deleteDesktopInstance(instanceId);
       res.json({ ok: true, appInstanceId: instanceId });
     } catch (err: any) {

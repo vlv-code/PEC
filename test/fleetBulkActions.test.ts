@@ -54,7 +54,8 @@ test("instances bulk API endpoints execute batch actions across selected instanc
     assert.equal(dataRevoke.ok, true);
     assert.equal(dataRevoke.count, 2);
 
-    // 4. Bulk delete
+    // 4. Bulk delete — Guard-1 (APP-REPAIR-POLICY): recently active ids are
+    // skipped without force and reported as `skipped`; force:true deletes them.
     const resDel = await fetch(`${base}/bulk-delete`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -63,7 +64,23 @@ test("instances bulk API endpoints execute batch actions across selected instanc
     assert.equal(resDel.status, 200);
     const dataDel = await resDel.json();
     assert.equal(dataDel.ok, true);
-    assert.equal(dataDel.count, 1);
+    assert.equal(dataDel.count, 0);
+    assert.equal(dataDel.skipped, 1);
+    assert.ok(
+      getAllInstances().some((i) => i.instanceId === "inst-batch-1"),
+      "Guard-1: an active instance survives a non-forced bulk delete"
+    );
+
+    const resDelForce = await fetch(`${base}/bulk-delete`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ instanceIds: ["inst-batch-1"], force: true })
+    });
+    assert.equal(resDelForce.status, 200);
+    const dataDelForce = await resDelForce.json();
+    assert.equal(dataDelForce.ok, true);
+    assert.equal(dataDelForce.count, 1);
+    assert.equal(dataDelForce.skipped, 0);
   } finally {
     server.close();
   }

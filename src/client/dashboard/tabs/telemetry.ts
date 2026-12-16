@@ -448,7 +448,13 @@ export function filterFleetTable() {
           })
         });
         if (res.ok) {
+          const d = await res.json().catch(() => ({}));
           toast(isRu ? 'Устройства успешно удалены' : 'Devices deleted successfully', 'success');
+          // Guard-1 (APP-REPAIR-POLICY): bulk-delete skips recently active
+          // devices without force and reports the skipped count.
+          if (typeof d.skipped === 'number' && d.skipped > 0) {
+            toast(t('toastBulkDeleteSkipped', 'Skipped recently active devices (Guard-1):') + ' ' + d.skipped, 'info');
+          }
           selectedFleetInstances.clear();
           loadInstances();
         } else {
@@ -677,9 +683,22 @@ export let lastLoadedDesktopInstances = [];
           const isRu = currentLang === 'ru';
           if (!await pecConfirm(isRu ? 'Удалить десктопный клиент из реестра?' : 'Delete desktop client from registry?', { isDanger: true })) return;
           try {
-            const res = await adminFetch(`/api/app/instances/${encodeURIComponent(appId)}`, {
+            let res = await adminFetch(`/api/app/instances/${encodeURIComponent(appId)}`, {
               method: 'DELETE',
             });
+            if (res.status === 409) {
+              // Guard-1 (APP-REPAIR-POLICY): recently active desktop client —
+              // separate force confirmation, then retry with ?force=1.
+              toast(t('toastDeleteGuardActive', 'Device was active within the last 24 hours — deletion blocked (Guard-1).'), 'info');
+              const force = await pecConfirm(t('confirmDeleteForceActive', 'Delete anyway? The running client may lose its record.'), { isDanger: true });
+              if (!force) {
+                toast(t('toastDeleteCancelled', 'Deletion cancelled.'), 'info');
+                return;
+              }
+              res = await adminFetch(`/api/app/instances/${encodeURIComponent(appId)}?force=1`, {
+                method: 'DELETE',
+              });
+            }
             if (res.ok) {
               toast(isRu ? 'Клиент удален' : 'Client deleted', 'success');
               loadDesktopInstances();
@@ -734,9 +753,23 @@ export let lastLoadedDesktopInstances = [];
     export async function deleteInstance(id) {
       if (!await pecConfirm("Удалить устройство " + id + "?", { isDanger: true })) return;
       try {
-        const res = await adminFetch('/api/instances/' + encodeURIComponent(id), {
+        let res = await adminFetch('/api/instances/' + encodeURIComponent(id), {
           method: 'DELETE'
         });
+        if (res.status === 409) {
+          // Guard-1 (APP-REPAIR-POLICY): the device was active within the last
+          // 24h — warn and ask for a SEPARATE force confirmation before the
+          // retry with ?force=1 (block-style deletes orphan live clients).
+          toast(t('toastDeleteGuardActive', 'Device was active within the last 24 hours — deletion blocked (Guard-1).'), 'info');
+          const force = await pecConfirm(t('confirmDeleteForceActive', 'Delete anyway? The running client may lose its record.'), { isDanger: true });
+          if (!force) {
+            toast(t('toastDeleteCancelled', 'Deletion cancelled.'), 'info');
+            return;
+          }
+          res = await adminFetch('/api/instances/' + encodeURIComponent(id) + '?force=1', {
+            method: 'DELETE'
+          });
+        }
         if (res.ok || res.status === 200) {
           toast(currentLang === 'ru' ? 'Устройство успешно удалено' : 'Device deleted successfully', 'success');
           loadInstances();

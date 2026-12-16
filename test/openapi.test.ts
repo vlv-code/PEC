@@ -63,6 +63,7 @@ test("OpenAPI 3.1: covers all required endpoints and operations", () => {
     "/api/ad/sync-now",
     "/api/server-theme",
     "/api/instances/{id}/unrevoke-token",
+    "/api/instances/gc-stale",
     "/metrics",
   ];
 

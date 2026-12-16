@@ -163,6 +163,17 @@ paths:
           description: App instance identifier
           schema:
             type: string
+        - name: force
+          in: query
+          required: false
+          description: |
+            Guard-1 (APP-REPAIR-POLICY): `1` overrides the active-instance
+            protection. Without it, deleting an instance whose lastSeen is
+            inside the last 24 hours is refused with 409 (deleting live
+            records orphans clients that cannot re-enroll).
+          schema:
+            type: string
+            enum: ["1"]
       responses:
         '200':
           description: Instance deleted
@@ -172,6 +183,14 @@ paths:
                 $ref: '#/components/schemas/SuccessResponse'
         '401':
           description: Unauthorized admin access
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: |
+            Guard-1 conflict: the instance was active within the last 24 hours
+            and `force=1` was not supplied.
           content:
             application/json:
               schema:
@@ -235,6 +254,43 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Store write failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/instances/gc-stale:
+    post:
+      summary: Garbage-Collect Stale Instance Metadata
+      description: |
+        APP-REPAIR-POLICY stale-meta GC. Removes persistent instance metadata
+        records whose lastSeen is older than META_GC_STALE_DAYS (default 90,
+        clamp 1..3650), at most 500 records per pass. Records WITHOUT lastSeen
+        are never removed (fail-closed). The audit summary carries counts
+        only — never instance ids. Admin-only via the global /api gate.
+      operationId: gcStaleInstanceMeta
+      security:
+        - AdminBearer: []
+        - AdminHeader: []
+        - AdminCookie: []
+      responses:
+        '200':
+          description: GC pass summary ({ ok, staleDays, removed, scanned })
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  staleDays:
+                    type: integer
+                  removed:
+                    type: integer
+                  scanned:
+                    type: integer
+        '401':
+          description: Unauthorized admin access
           content:
             application/json:
               schema:

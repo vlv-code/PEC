@@ -8,6 +8,7 @@ import { writeJsonAtomic, readJsonStore } from "./jsonStore.js";
 import { getRotationConfigPath, getRotationHistoryPath } from "./storage.js";
 import { logger } from "./logger.js";
 import { startAdSync, stopAdSync } from "./adSync.js";
+import { runMetaGcSweep, getMetaGcStaleDays } from "./instances.js";
 
 const ROTATION_CONFIG_FILE = getRotationConfigPath();
 const HISTORY_FILE = getRotationHistoryPath();
@@ -101,6 +102,7 @@ function loadInitialConfig(): RotationConfig {
 
 let currentConfig: RotationConfig = loadInitialConfig();
 let timerHandle: NodeJS.Timeout | null = null;
+let metaGcTimerHandle: NodeJS.Timeout | null = null;
 let rotationHistory: RotationHistoryItem[] = [];
 
 // Load persisted history (AUDIT-SRV-P3: loud degradation + .corrupt preservation)
@@ -259,6 +261,41 @@ export function periodicAdSyncTask(): void {
 export function startScheduler() {
   periodicAdSyncTask();
   armRotationInterval();
+  armMetaGcSweep();
+}
+
+/**
+ * Stale-meta GC sweep (APP-REPAIR-POLICY verdict 2): daily pass removing
+ * persistentMeta records silent for more than META_GC_STALE_DAYS (default 90).
+ * OFF by default — armed only when META_GC_SWEEP_ENABLED=true (operator env;
+ * intentionally NOT wired into the compose templates). Pattern follows
+ * armRotationInterval: clear -> arm -> .unref() (background job, must not keep
+ * the process alive). The manual admin endpoint POST /api/instances/gc-stale
+ * works regardless of this toggle.
+ */
+const META_GC_SWEEP_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
+function armMetaGcSweep() {
+  if (metaGcTimerHandle) {
+    clearInterval(metaGcTimerHandle);
+    metaGcTimerHandle = null;
+  }
+
+  if (process.env.META_GC_SWEEP_ENABLED !== "true") {
+    return;
+  }
+
+  logger.info(
+    `[scheduler] Stale-meta GC sweep armed: interval=24h, threshold=${getMetaGcStaleDays()}d (META_GC_STALE_DAYS)`
+  );
+  metaGcTimerHandle = setInterval(() => {
+    try {
+      runMetaGcSweep();
+    } catch (err) {
+      logger.error("[scheduler] Stale-meta sweep error:", err);
+    }
+  }, META_GC_SWEEP_INTERVAL_MS);
+  metaGcTimerHandle.unref?.();
 }
 
 /**
@@ -322,6 +359,11 @@ export function stopScheduler(): void {
     clearInterval(timerHandle);
     timerHandle = null;
     logger.info("[scheduler] Stopped rotation timer.");
+  }
+  if (metaGcTimerHandle) {
+    clearInterval(metaGcTimerHandle);
+    metaGcTimerHandle = null;
+    logger.info("[scheduler] Stopped stale-meta GC sweep.");
   }
   stopAdSync();
 }

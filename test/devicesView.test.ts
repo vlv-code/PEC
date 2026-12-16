@@ -47,7 +47,7 @@ test("dashboard bundle defines delete device functionality and updated dictionar
   assert.match(i18nSrc, /'Группа флота'/);
 });
 
-test("DELETE /api/instances/:id deletes an existing instance", async () => {
+test("DELETE /api/instances/:id deletes an existing instance (Guard-1: active record needs ?force=1)", async () => {
   const app = express();
   app.use(express.json());
   app.use(createInstancesRouter());
@@ -62,11 +62,23 @@ test("DELETE /api/instances/:id deletes an existing instance", async () => {
     registerHeartbeat({ instanceId: testId, ip: "192.168.1.100", version: "1.4.0" });
     assert.ok(getActiveInstances().some((i) => i.instanceId === testId));
 
+    // Guard-1 (APP-REPAIR-POLICY): the record was heartbeated seconds ago, so a
+    // block-style DELETE of this ACTIVE instance is refused with 409 - deleting
+    // live records is what orphaned legacy clients in INC-APP401-014.
     const res = await fetch(`${baseUrl}/api/instances/${encodeURIComponent(testId)}`, {
       method: "DELETE",
     });
-    assert.strictEqual(res.status, 200);
-    const data = await res.json();
+    assert.strictEqual(res.status, 409);
+    const guard = await res.json();
+    assert.strictEqual(guard.ok, false);
+    assert.ok(getActiveInstances().some((i) => i.instanceId === testId), "refused delete keeps the record");
+
+    // With the explicit ?force=1 escape the delete goes through.
+    const resForce = await fetch(`${baseUrl}/api/instances/${encodeURIComponent(testId)}?force=1`, {
+      method: "DELETE",
+    });
+    assert.strictEqual(resForce.status, 200);
+    const data = await resForce.json();
     assert.strictEqual(data.ok, true);
     assert.strictEqual(data.removed, true);
 

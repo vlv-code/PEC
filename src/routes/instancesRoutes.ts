@@ -1,7 +1,8 @@
 import { Router, Request, Response } from "express";
-import { getActiveInstances, assignInstanceProfile, assignInstanceProxy, deleteInstance, revokeInstanceToken, unrevokeInstanceToken, getProxyConfig, updateProxyConfig } from "../instances.js";
+import { getActiveInstances, assignInstanceProfile, assignInstanceProxy, deleteInstance, revokeInstanceToken, unrevokeInstanceToken, getProxyConfig, updateProxyConfig, isInstanceMetaActive, gcStaleInstanceMeta, getMetaGcStaleDays } from "../instances.js";
 import { getProxyById } from "../proxies.js";
 import { recordAudit, getClientIp } from "../audit.js";
+import { sanitizeSingleLine } from "../logger.js";
 import type { ProxyConfiguration } from "../types.js";
 
 const ALLOWED_PROXY_CONFIG_KEYS: ReadonlySet<string> = new Set([
@@ -173,13 +174,23 @@ export function createInstancesRouter(): Router {
   });
 
   router.post("/api/instances/bulk-delete", (req: Request, res: Response) => {
-    const { instanceIds } = req.body || {};
+    const { instanceIds, force } = req.body || {};
     if (!Array.isArray(instanceIds) || instanceIds.length === 0) {
       return res.status(400).json({ error: "instanceIds array is required" });
     }
+    // Guard-1 (APP-REPAIR-POLICY / ANAMNESIS): without an explicit force flag,
+    // recently ACTIVE instances are SKIPPED (bulk-delete answers 200 with the
+    // skipped count, not 409) — block-style deletes of live records orphan
+    // legacy clients (INC-APP401-014 trigger class).
+    const forceMode = force === true || String(force ?? "") === "1";
     let count = 0;
+    let skipped = 0;
     for (const id of instanceIds) {
       try {
+        if (!forceMode && isInstanceMetaActive(String(id))) {
+          skipped++;
+          continue;
+        }
         const removed = deleteInstance(String(id));
         if (removed) count++;
       } catch {}
@@ -189,12 +200,33 @@ export function createInstancesRouter(): Router {
       endpoint: "/api/instances/bulk-delete",
       status: 200,
       result: "CONFIG_UPDATED",
-      details: `Bulk deleted ${count} instances`,
+      details:
+        `Bulk deleted ${count} instances` +
+        (skipped > 0 ? `, skipped ${skipped} recently active (Guard-1)` : "") +
+        (forceMode ? ", force mode" : ""),
     });
-    res.json({ ok: true, count });
+    res.json({ ok: true, count, skipped });
   });
 
   router.delete("/api/instances/:id", (req: Request, res: Response) => {
+    // Guard-1 (APP-REPAIR-POLICY / ANAMNESIS): deleting a recently ACTIVE
+    // instance orphans its client — refuse with 409 unless ?force=1 is given.
+    // Records without lastSeen are never blocked (they never heartbeated).
+    if (String(req.query?.force ?? "") !== "1" && isInstanceMetaActive(String(req.params.id || ""))) {
+      recordAudit({
+        ip: getClientIp(req),
+        endpoint: "/api/instances/:id",
+        status: 409,
+        result: "REJECTED_TOKEN",
+        details: `Guard-1: delete of recently active instance ${sanitizeSingleLine(String(req.params.id || ""))} blocked; ?force=1 required`,
+      });
+      return res.status(409).json({
+        ok: false,
+        removed: false,
+        error: "Conflict: instance was active within the last 24 hours; pass ?force=1 to delete anyway",
+        guard: "active-instance",
+      });
+    }
     const removed = deleteInstance(req.params.id);
     recordAudit({
       ip: getClientIp(req),
@@ -204,6 +236,29 @@ export function createInstancesRouter(): Router {
       details: `Instance ${req.params.id} ${removed ? "removed" : "not found (no-op)"}`,
     });
     res.json({ ok: true, removed });
+  });
+
+  // Stale-meta GC (APP-REPAIR-POLICY verdict 2): admin-only via the global
+  // /api gate (server.ts). Removes persistentMeta records silent for more
+  // than META_GC_STALE_DAYS (default 90, clamp 1..3650), max 500 per pass;
+  // records WITHOUT lastSeen are never removed (fail-closed). The audit
+  // summary carries counts only — never instance ids.
+  router.post("/api/instances/gc-stale", (req: Request, res: Response) => {
+    try {
+      const staleDays = getMetaGcStaleDays();
+      const summary = gcStaleInstanceMeta(staleDays);
+      recordAudit({
+        ip: getClientIp(req),
+        endpoint: "/api/instances/gc-stale",
+        status: 200,
+        result: "CONFIG_UPDATED",
+        details: `Stale-meta GC (threshold ${staleDays}d): removed ${summary.removed}, scanned ${summary.scanned}`,
+      });
+      res.json({ ok: true, staleDays, removed: summary.removed, scanned: summary.scanned });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      res.status(500).json({ ok: false, error: msg });
+    }
   });
 
   router.post("/api/instances/:id/revoke-token", (req: Request, res: Response) => {

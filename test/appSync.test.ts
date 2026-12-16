@@ -311,15 +311,27 @@ test("App Sync API: availableProxies, proxy assignment, and instance deletion", 
     assert.strictEqual(assignBody.ok, true);
     assert.strictEqual(assignBody.assignedProxyId, null);
 
-    // Delete instance
+    // Delete instance — Guard-1 (APP-REPAIR-POLICY): the client synced seconds
+    // ago, so a block-style DELETE of this ACTIVE desktop instance is refused
+    // with 409; only the explicit ?force=1 escape deletes it.
     const delRes = await fetch(`${base}/api/app/instances/app_test_assign_1`, {
       method: "DELETE",
       headers: {
         "X-Admin-Token": TEST_ADMIN_TOKEN,
       },
     });
-    assert.strictEqual(delRes.status, 200);
-    const delBody = await delRes.json();
+    assert.strictEqual(delRes.status, 409);
+    const guardBody = await delRes.json();
+    assert.strictEqual(guardBody.ok, false);
+
+    const delForceRes = await fetch(`${base}/api/app/instances/app_test_assign_1?force=1`, {
+      method: "DELETE",
+      headers: {
+        "X-Admin-Token": TEST_ADMIN_TOKEN,
+      },
+    });
+    assert.strictEqual(delForceRes.status, 200);
+    const delBody = await delForceRes.json();
     assert.strictEqual(delBody.ok, true);
   } finally {
     if (typeof (server as any).closeAllConnections === "function") {
