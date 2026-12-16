@@ -627,6 +627,72 @@ static DWORD WINAPI PecLoopbackThreadProc(LPVOID param)
     return 0;
 }
 
+// ── Sync Auth Header Composition (APP-REENROLL-CLIENT / INC-APP401-014) ──────
+// WinHTTP-free so client/Windows/tests can unit-test it directly.
+// x-fleet-token is sent whenever non-empty and x-instance-token ADDITIONALLY when
+// present: the server reads both headers independently (appSyncRoutes.ts), so a
+// reinstalled client that lost its instance token re-enrolls through the fleet
+// token instead of sitting in a permanent 401 loop (old builds sent the two
+// headers exclusively — instance token first, fleet token only as a fallback).
+
+// SEC-VERDICT C1: true when the token carries HTTP-header control characters
+// (<0x20 or 0x7F) — such a token must not be interpolated into a header line.
+static inline int PecSyncHasCtrlChar(const wchar_t* s)
+{
+    for (const wchar_t* p = s; p && *p; ++p)
+    {
+        unsigned c = (unsigned)*p;
+        if (c < 0x20u || c == 0x7Fu) return 1;
+    }
+    return 0;
+}
+
+// SEC-VERDICT C2: collapse control characters in server-provided error text to
+// spaces so the status line and journal entry stay one printable line.
+static inline void PecSyncCollapseCtrlChars(wchar_t* s)
+{
+    for (wchar_t* p = s; p && *p; ++p)
+    {
+        unsigned c = (unsigned)*p;
+        if (c < 0x20u || c == 0x7Fu) *p = L' ';
+    }
+}
+
+// SEC-VERDICT C1 (fail-loud): a token with control characters is rejected — the
+// header is NOT sent and a warning is logged — instead of being silently
+// sanitized into a different token: the server's no-record branch then returns a
+// visible 401 with the reason, so a corrupted token cannot masquerade as a valid
+// fleet/instance credential. The warning names the header and the token length
+// only; the token value never reaches the journal. Callers pass lstrcpynW-capped
+// 256-char buffers (fltTok / tokenBuf from the profile, input ≤255 chars), so the
+// 288-char line buffers below cannot truncate on the production path.
+static inline int PecSyncComposeHeaders(const wchar_t* fleetTok, const wchar_t* instanceTok,
+                                        wchar_t* out, size_t outCch)
+{
+    if (!out || outCch == 0) return 0;
+    out[0] = 0;
+    wchar_t fleetLine[288] = { 0 };
+    wchar_t instLine[288] = { 0 };
+    if (fleetTok && fleetTok[0])
+    {
+        if (PecSyncHasCtrlChar(fleetTok))
+            PB_WriteAppLog("PecSync: x-fleet-token rejected - control chars in token (len %u), header not sent",
+                           (unsigned)wcslen(fleetTok));
+        else
+            _snwprintf_s(fleetLine, 288, _TRUNCATE, L"\r\nx-fleet-token: %ls", fleetTok);
+    }
+    if (instanceTok && instanceTok[0])
+    {
+        if (PecSyncHasCtrlChar(instanceTok))
+            PB_WriteAppLog("PecSync: x-instance-token rejected - control chars in token (len %u), header not sent",
+                           (unsigned)wcslen(instanceTok));
+        else
+            _snwprintf_s(instLine, 288, _TRUNCATE, L"\r\nx-instance-token: %ls", instanceTok);
+    }
+    _snwprintf_s(out, outCch, _TRUNCATE, L"Content-Type: application/json%ls%ls", fleetLine, instLine);
+    return (int)wcslen(out);
+}
+
 // ── Background HTTP Sync Worker (POST /api/app/sync) ─────────────────────────
 static DWORD WINAPI PecSyncThreadProc(LPVOID param)
 {
@@ -712,7 +778,9 @@ static DWORD WINAPI PecSyncThreadProc(LPVOID param)
 
                         if (hRequest)
                         {
-                            // Build headers: use instanceToken if available (enrolled), otherwise fleetToken
+                            // APP-REENROLL-CLIENT: resolve the instance token (profile first,
+                            // secondary store as fallback — loading semantics unchanged), then
+                            // send BOTH tokens when available via the pure composer above.
                             wchar_t tokenBuf[256] = { 0 };
                             if (instTok[0] != 0)
                             {
@@ -729,19 +797,8 @@ static DWORD WINAPI PecSyncThreadProc(LPVOID param)
                                 }
                             }
 
-                            wchar_t hdrs[512];
-                            if (tokenBuf[0] != 0)
-                            {
-                                _snwprintf_s(hdrs, 512, _TRUNCATE,
-                                    L"Content-Type: application/json\r\nx-instance-token: %ls\r\n",
-                                    tokenBuf);
-                            }
-                            else
-                            {
-                                _snwprintf_s(hdrs, 512, _TRUNCATE,
-                                    L"Content-Type: application/json\r\nx-fleet-token: %ls\r\n",
-                                    fltTok);
-                            }
+                            wchar_t hdrs[768];
+                            PecSyncComposeHeaders(fltTok, tokenBuf, hdrs, sizeof(hdrs) / sizeof(hdrs[0]));
 
                             // Collect machine info
                             wchar_t username[128] = { 0 }; DWORD uLen = 128;
@@ -1289,9 +1346,54 @@ static DWORD WINAPI PecSyncThreadProc(LPVOID param)
                                 }
                                 else
                                 {
+                                    // APP-REENROLL-CLIENT: surface the server's error reason —
+                                    // auth rejections carry {"ok":false,"error":"..."} and ops
+                                    // previously saw only the bare HTTP status. Read up to 4 KB.
+                                    char* eBuf = NULL;
+                                    DWORD eLen = 0, eAvail = 0;
+                                    while (WinHttpQueryDataAvailable(hRequest, &eAvail) && eAvail > 0)
+                                    {
+                                        if (eLen + eAvail > 4096) break;
+                                        char* eb = (char*)realloc(eBuf, eLen + eAvail + 1);
+                                        if (!eb) break;
+                                        eBuf = eb;
+                                        DWORD eread = 0;
+                                        if (WinHttpReadData(hRequest, eBuf + eLen, eAvail, &eread) && eread > 0)
+                                            eLen += eread;
+                                        else break;
+                                    }
+                                    wchar_t errW[256] = { 0 };
+                                    if (eBuf)
+                                    {
+                                        JVal* errRoot = json_parse(eBuf, eLen);
+                                        if (errRoot && errRoot->type == J_OBJ)
+                                        {
+                                            const char* eStr = json_str(errRoot, "error", NULL);
+                                            if (eStr && eStr[0])
+                                                MultiByteToWideChar(CP_UTF8, 0, eStr, -1, errW, 256);
+                                        }
+                                        json_free(errRoot);
+                                        free(eBuf);
+                                    }
+                                    // SEC-VERDICT C2: server error text may carry control
+                                    // characters — collapse them to spaces BEFORE the status
+                                    // line and journal entry below are formatted, so both
+                                    // outputs stay one printable line. In-place, bounds unchanged;
+                                    // the fallback branch without an error body is untouched.
+                                    PecSyncCollapseCtrlChars(errW);
                                     g_lastSyncError = status;
-                                    { wchar_t errB[128]; _snwprintf_s(errB, 128, _TRUNCATE, L"Ошибка Fleet: HTTP %lu", status); PecSyncSetStatusStr(errB); }
-                                    PB_WriteAppLog("PecSync: Сервер вернул ошибку HTTP %lu (URL: %ls)", status, g_profile.pecSync.serverUrl);
+                                    wchar_t errB[128];
+                                    if (errW[0])
+                                    {
+                                        _snwprintf_s(errB, 128, _TRUNCATE, L"PecSync: Сервер вернул ошибку HTTP %lu: %ls", status, errW);
+                                        PB_WriteAppLog("PecSync: Сервер вернул ошибку HTTP %lu: %ls", status, errW);
+                                    }
+                                    else
+                                    {
+                                        _snwprintf_s(errB, 128, _TRUNCATE, L"Ошибка Fleet: HTTP %lu", status);
+                                        PB_WriteAppLog("PecSync: Сервер вернул ошибку HTTP %lu (URL: %ls)", status, g_profile.pecSync.serverUrl);
+                                    }
+                                    PecSyncSetStatusStr(errB);
                                 }
                             }
                             else
