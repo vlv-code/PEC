@@ -207,6 +207,8 @@ cp .env.example .env
 | `PROXY_ECHO_URL` | *(пусто)* | URL echo-эндпоинта для проверки egress-IP прокси-узлов (по умолчанию `http://api.ipify.org?format=json`) |
 | `PEC_SYNC_INTERVAL_MIN` | `15` | Интервал фоновой периодической синхронизации расширения и десктопного приложения в минутах (алиас: `PEC_SYNC_INTERVAL_MINUTES`) |
 | `ROTATION_INTERVAL_MIN` | `1440` | Интервал автоматической ротации учетных данных прокси в минутах (24 часа) |
+| `APP_REPAIR_STALE_DAYS` | `7` | Порог «устаревания» re-pair в днях: stale-запись инстанса перепривязывается по fleet-токену только после молчания дольше порога (диапазон 1..365; мусор → default) |
+| `META_GC_STALE_DAYS` | `90` | Период молчания в днях, после которого записи `instances_meta.json` удаляются `POST /api/instances/gc-stale` / периодическим sweep (диапазон 1..3650; записи без lastSeen не удаляются; сам sweep включается отдельно через `META_GC_SWEEP_ENABLED=true`) |
 | `XUI_PANEL_URL` | `https://3xui-host:2053/basepath` | URL панели управления 3x-ui |
 | `XUI_ADMIN_USER` | `admin` | Логин администратора 3x-ui |
 | `XUI_ADMIN_PASS` | `change-me` | Пароль администратора 3x-ui |

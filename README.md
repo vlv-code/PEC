@@ -206,6 +206,8 @@ cp .env.example .env
 | `PROXY_ECHO_URL` | *(empty)* | Echo endpoint URL used to probe proxy node egress IP (defaults to `http://api.ipify.org?format=json`) |
 | `PEC_SYNC_INTERVAL_MIN` | `15` | Background periodic sync interval for extension and desktop app in minutes (alias: `PEC_SYNC_INTERVAL_MINUTES`) |
 | `ROTATION_INTERVAL_MIN` | `1440` | Default interval for proxy credential rotation in minutes (24 hours) |
+| `APP_REPAIR_STALE_DAYS` | `7` | Re-pair silence threshold in days: a stale instance record can be re-paired over the fleet token only after this long without a heartbeat (range 1..365; garbage falls back to the default) |
+| `META_GC_STALE_DAYS` | `90` | Silence period in days before `instances_meta.json` records are removed by `POST /api/instances/gc-stale` / the periodic sweep (range 1..3650; records without lastSeen are never removed; the sweep itself is enabled separately via `META_GC_SWEEP_ENABLED=true`) |
 | `XUI_PANEL_URL` | `https://3xui-host:2053/basepath` | Base URL of the 3x-ui management panel |
 | `XUI_ADMIN_USER` | `admin` | Admin username for 3x-ui panel login |
 | `XUI_ADMIN_PASS` | `change-me` | Admin password for 3x-ui panel login |

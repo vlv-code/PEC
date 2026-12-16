@@ -48,6 +48,9 @@ services:
       - XUI_ADMIN_PASS=${XUI_ADMIN_PASS:-}
       - XUI_INBOUND_REMARK=${XUI_INBOUND_REMARK:-squid-in}
       - ROTATION_INTERVAL_MIN=${ROTATION_INTERVAL_MIN:-1440}
+      # APP-REPAIR-POLICY / stale-GC (INC-APP401-014; see .env.example)
+      - APP_REPAIR_STALE_DAYS=${APP_REPAIR_STALE_DAYS:-7}
+      - META_GC_STALE_DAYS=${META_GC_STALE_DAYS:-90}
       # AD-DX/AUDIT: deny-by-default panel access flag (see .env.example)
       - ALLOW_INTERNAL_PANEL=${ALLOW_INTERNAL_PANEL:-false}
       # Active Directory / LDAP integration (off by default; defaults are
