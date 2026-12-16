@@ -451,7 +451,7 @@
     }
   ],
   "source": {
-    "repository": "C:/Users/<user>/AppData/Local/Temp/mp-upstream2",
+    "repository": "https://github.com/vlv-code/meta-project",
     "ref": "main",
     "commit_sha": "94a1cfd4e538e196128075b37da7ff7a93bfaff2",
     "origin": "upstream",
